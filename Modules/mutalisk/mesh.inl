@@ -1,4 +1,5 @@
 #include <Modules/mutant/mutant.h>
+#include <Modules/mutant/binary_io.h>
 
 using namespace mutant;
 
@@ -31,9 +32,9 @@ template <typename In> In& operator>> (In& i, base_mesh& mesh)
       mesh.subsets[q].count = i.readDword();
     }
 
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -59,9 +60,9 @@ template <typename Out> Out& operator<< (Out& o, base_mesh const& mesh)
       o.writeDword( mesh.subsets[q].count );
     }
 
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;
@@ -82,9 +83,9 @@ template <typename In> In& operator>> (In& i, skin_info& skin)
       i.readType( skin.bones[q].matrix );
       i.readString( skin.bones[q].name );
     }
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -102,9 +103,9 @@ template <typename Out> Out& operator<< (Out& o, skin_info const& skin)
       o.writeString( skin.bones[q].name );
     }
 
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;

@@ -1,4 +1,5 @@
 #include <Modules/mutant/mutant.h>
+#include <Modules/mutant/binary_io.h>
 
 using namespace mutant;
 
@@ -49,9 +50,9 @@ template <typename In> In& operator>> (In& i, shader_fixed& data)
     i.readType(data.yTexWrapOp);
 
     i.readType(data.aux0);
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -84,9 +85,9 @@ template <typename Out> Out& operator<< (Out& o, shader_fixed const& data)
     o.writeDword(data.yTexWrapOp);
 
     o.writeType(data.aux0);
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;
@@ -115,9 +116,9 @@ template <typename In> In& operator>> (In& i, shader& data)
     i >> data.values.vecs;
     i >> data.values.floats;
     i >> data.values.ints;
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -143,9 +144,9 @@ template <typename Out> Out& operator<< (Out& o, shader const& data)
     o << data.values.floats;
     o << data.values.ints;
 
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;

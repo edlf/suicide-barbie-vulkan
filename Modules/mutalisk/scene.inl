@@ -1,4 +1,5 @@
 #include <Modules/mutant/mutant.h>
+#include <Modules/mutant/binary_io.h>
 
 using namespace mutant;
 
@@ -15,9 +16,9 @@ template <typename In> In& operator>> (In& i, scene::Node& data)
     i.readString(data.nodeName);
     i.readType(data.worldMatrix);
     i.readType(data.active);
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -31,9 +32,9 @@ template <typename Out> Out& operator<< (Out& o, scene::Node const& data)
     o.writeString(data.nodeName);
     o.writeType(data.worldMatrix);
     o.writeType(data.active);
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;
@@ -112,9 +113,9 @@ template <typename In> In& operator>> (In& i, scene& data)
     i.readString( data.animCharId );
     data.defaultClipIndex = i.readDword();
 
-  } catch(EIoEof&) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch(EIoError&) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return i;
@@ -186,9 +187,9 @@ template <typename Out> Out& operator<< (Out& o, scene const& data)
     o.writeString(data.animCharId);
     o.writeDword(data.defaultClipIndex);
 
-  } catch( EIoEof& ) {
+  } catch( mutant::EIoEof& ) {
     mutant_throw( "Unexpected end-of-file (file may be corrupted)" );
-  } catch( EIoError& ) {
+  } catch( mutant::EIoError& ) {
     mutant_throw( "Read/write error" );
   }
   return o;

@@ -167,16 +167,27 @@ namespace
       }
     }
 
+    // a minimized window has nothing to draw, so it sleeps until something happens instead of spinning
     void handleEvents()
     {
       SDL_Event event;
+      if(isMinimized() && SDL_WaitEvent(&event))
+        handleEvent(event);
       while(SDL_PollEvent(&event))
-      {
-        if(event.type == SDL_EVENT_QUIT)
-          mRunning = false;
-        else if(event.type == SDL_EVENT_KEY_DOWN)
-          handleKey(event.key);
-      }
+        handleEvent(event);
+    }
+
+    bool isMinimized() const
+    {
+      return (SDL_GetWindowFlags(mWindow.get()) & SDL_WINDOW_MINIMIZED) != 0;
+    }
+
+    void handleEvent(SDL_Event const& event)
+    {
+      if(event.type == SDL_EVENT_QUIT)
+        mRunning = false;
+      else if(event.type == SDL_EVENT_KEY_DOWN)
+        handleKey(event.key);
     }
 
     void handleKey(SDL_KeyboardEvent const& key)

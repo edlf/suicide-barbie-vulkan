@@ -1,4 +1,5 @@
 #include <Modules/mutant/mutant.h>
+#include <Modules/mutant/binary_io.h>
 
 namespace mutalisk {
 namespace data {

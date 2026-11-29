@@ -81,7 +81,7 @@ void Swapchain::create(VkExtent2D windowSize, VkSwapchainKHR previous)
   mColorFormat = format.format;
   mExtent = clampExtent(capabilities, windowSize);
 
-  uint32_t imageCount = capabilities.minImageCount + 1;
+  uint32_t imageCount = std::max(capabilities.minImageCount, 2u);
   if(capabilities.maxImageCount > 0)
     imageCount = std::min(imageCount, capabilities.maxImageCount);
 

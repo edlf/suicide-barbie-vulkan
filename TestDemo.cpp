@@ -220,7 +220,7 @@ void TestDemo::onStart() {
   load(scn.face,    "head/vulkan/head.msk");
   mutalisk::prepareBalls(renderContext, *scn.face.renderable);
 
-  load(scn.spiral,  "snake/vulkan/snake.msk");
+  load(scn.spiral,  "Snake/vulkan/snake.msk");
 
 __skipUntilPhone:
   load(scn.phone1,  "telephone_s1/vulkan/telephone_s1.msk");
