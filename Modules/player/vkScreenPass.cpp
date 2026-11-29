@@ -64,15 +64,15 @@ Vec4 grey(float level)
   return color;
 }
 
-ScreenGraphics::ScreenGraphics(vulkan::Device const& device, vulkan::FrameArena& arena, VkFormat sceneDepthStencilFormat)
+ScreenGraphics::ScreenGraphics(vulkan::Device const& device, vulkan::FrameArena& arena, vulkan::TargetFormat const& scene)
 : mDevice(device.device()), mArena(arena), mSampler(createClampingSampler(device.device()))
 {
   std::string const shaders = vulkan::shaderFolder();
-  VkFormat const color = vulkan::RenderTarget::ColorFormat;
-  mColor.reset(new vulkan::Program(device, shaders + "screen.vert.spv", shaders + "color.frag.spv", 0, color, sceneDepthStencilFormat));
+  mColor.reset(new vulkan::Program(device, shaders + "screen.vert.spv", shaders + "color.frag.spv", 0, scene));
+  vulkan::TargetFormat const plainColor = { vulkan::RenderTarget::ColorFormat, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT };
   char const* const fragments[] = { "textured.frag.spv", "threshold.frag.spv", "blur.frag.spv" };
   for(int shader = 0; shader < 3; ++shader)
-    mTextured[shader].reset(new vulkan::Program(device, shaders + "screen.vert.spv", shaders + fragments[shader], 1, color, VK_FORMAT_UNDEFINED));
+    mTextured[shader].reset(new vulkan::Program(device, shaders + "screen.vert.spv", shaders + fragments[shader], 1, plainColor));
 }
 
 ScreenGraphics::~ScreenGraphics()

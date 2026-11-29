@@ -61,9 +61,9 @@ std::string shaderFolder()
 }
 
 Program::Program(Device const& device, std::string const& vertexShaderPath, std::string const& fragmentShaderPath, uint32_t textureCount,
-  VkFormat colorFormat, VkFormat depthStencilFormat)
+  TargetFormat const& target)
 : mDevice(device.device()), mPushDescriptorSet(device.pushDescriptorSet()), mVertexShader(VK_NULL_HANDLE), mFragmentShader(VK_NULL_HANDLE), mResourceLayout(VK_NULL_HANDLE),
-  mLayout(VK_NULL_HANDLE), mTextureCount(textureCount), mColorFormat(colorFormat), mDepthStencilFormat(depthStencilFormat)
+  mLayout(VK_NULL_HANDLE), mTextureCount(textureCount), mTarget(target)
 {
   mVertexShader = loadShader(mDevice, vertexShaderPath);
   mFragmentShader = loadShader(mDevice, fragmentShaderPath);
@@ -187,7 +187,7 @@ VkPipeline Program::createPipeline(DrawState const& state, VertexLayout const& v
   rasterization.lineWidth = 1.0f;
 
   VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
-  multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+  multisample.rasterizationSamples = mTarget.samples;
 
   VkPipelineDepthStencilStateCreateInfo depthStencil = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
   depthStencil.depthTestEnable = state.depthTest;
@@ -214,9 +214,9 @@ VkPipeline Program::createPipeline(DrawState const& state, VertexLayout const& v
 
   VkPipelineRenderingCreateInfo rendering = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
   rendering.colorAttachmentCount = 1;
-  rendering.pColorAttachmentFormats = &mColorFormat;
-  rendering.depthAttachmentFormat = mDepthStencilFormat;
-  rendering.stencilAttachmentFormat = mDepthStencilFormat;
+  rendering.pColorAttachmentFormats = &mTarget.color;
+  rendering.depthAttachmentFormat = mTarget.depthStencil;
+  rendering.stencilAttachmentFormat = mTarget.depthStencil;
 
   VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
   info.pNext = &rendering;

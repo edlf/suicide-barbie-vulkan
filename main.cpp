@@ -32,6 +32,8 @@ namespace
   int const WindowScale = 3;
   // uniforms, skinned vertices and particles of one frame
   VkDeviceSize const FrameArenaBytes = 64 * 1024 * 1024;
+  // the antialiasing of the scenes, lowered to what the GPU supports
+  VkSampleCountFlagBits const SceneSamples = VK_SAMPLE_COUNT_4_BIT;
 
   // While the music plays at normal speed it is the clock of the demo, so both stay in step.
   class DemoClock
@@ -95,7 +97,7 @@ namespace
   std::unique_ptr<SDL_Window, WindowDeleter> createWindow()
   {
     SDL_Window* const window = SDL_CreateWindow("Suicide Barbie", ScreenWidth * WindowScale, ScreenHeight * WindowScale,
-      SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+      SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN);
     if(!window)
       throw std::runtime_error(std::string("cannot open the window: ") + SDL_GetError());
     return std::unique_ptr<SDL_Window, WindowDeleter>(window);
@@ -115,11 +117,12 @@ namespace
   public:
     DemoApp()
     : mWindow(createWindow()), mDevice(*mWindow), mSwapchain(mDevice, pixelSize(*mWindow)), mFrames(mDevice, mSwapchain),
-      mArena(mDevice, FrameArenaBytes), mTarget(mDevice, screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth),
-      mSceneGraphics(mDevice, mFrames, mTarget.depthFormat()), mScreenGraphics(mDevice, mArena, mTarget.depthFormat()),
+      mArena(mDevice, FrameArenaBytes), mTarget(mDevice, screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth,
+        mutalisk::vulkan::RenderTarget::pickSampleCount(mDevice.physicalDevice(), SceneSamples)),
+      mSceneGraphics(mDevice, mFrames, mTarget.format()), mScreenGraphics(mDevice, mArena, mTarget.format()),
       mScreenEffects(mDevice, mScreenGraphics), mIntro(mDevice, mFrames, mScreenGraphics, "intro/"), mClock(mMusic), mRunning(true)
     {
-      SDL_Log("Vulkan device: %s", mDevice.name().c_str());
+      SDL_Log("Vulkan device: %s, %dx antialiasing", mDevice.name().c_str(), static_cast<int>(mTarget.format().samples));
       loadMusic();
       mDemo.platformSetup(mDevice, mFrames, mArena, mSceneGraphics);
       mDemo.start();
@@ -281,18 +284,28 @@ namespace
         mScreenEffects.fade(commands, mTarget.extent(), -intensity);
     }
 
-    // into the render target, cleared to black with the depth at the far plane and no stencil marks
+    // into the render target, cleared to black with the depth at the far plane and no stencil marks;
+    // a multisampled target is resolved into its colour image when the drawing ends
     void beginDrawing(VkCommandBuffer commands)
     {
       using namespace mutalisk::vulkan;
       transition(commands, mTarget.colorImage(), VK_IMAGE_ASPECT_COLOR_BIT, use::Nothing, use::ColorTarget);
+      if(mTarget.multisampled())
+        transition(commands, mTarget.drawingImage(), VK_IMAGE_ASPECT_COLOR_BIT, use::Nothing, use::ColorTarget);
       transition(commands, mTarget.depthImage(), VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, use::Nothing, use::DepthTarget);
 
       VkRenderingAttachmentInfo color = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-      color.imageView = mTarget.colorView();
+      color.imageView = mTarget.drawingView();
       color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
       color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
       color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+      if(mTarget.multisampled())
+      {
+        color.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        color.resolveImageView = mTarget.colorView();
+        color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      }
 
       VkRenderingAttachmentInfo depth = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
       depth.imageView = mTarget.depthView();

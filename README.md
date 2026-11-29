@@ -25,6 +25,13 @@ cmake --build build/cmake --config Release
 * Debug builds open a console and turn on the Vulkan validation layers when they are installed
 
 
+#### Packaging
+`powershell -ExecutionPolicy Bypass -File dist.ps1` builds the demo in Release and packs it into `build\package\SuicideBarbie-Windows.zip`:
+the executable, its shaders, and of `BarbieData` only what the demo loads (the `vulkan` export folders, the intro and the music).
+Everything shares one folder, so the demo starts by opening `SuicideBarbie.exe`. The install rules at the end of `CMakeLists.txt`
+decide what goes in; on Linux CPack makes a `.tar.gz` from the same rules.
+
+
 #### Keys
 | Key | Action |
 | --- | --- |
@@ -32,7 +39,7 @@ cmake --build build/cmake --config Release
 | Left / Right | seek one second back or forward, a hundredth of a second with Alt |
 | Up / Down | play faster or slower |
 | R | restart from the beginning |
-| F11, Alt+Enter | toggle fullscreen |
+| F11, Alt+Enter | switch between fullscreen, which the demo starts in, and a window |
 | Esc | quit |
 
 

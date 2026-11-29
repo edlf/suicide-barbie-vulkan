@@ -252,12 +252,11 @@ namespace
 } // namespace
 
 ////////////////////////////////////////////////
-SceneGraphics::SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& frames, VkFormat depthStencilFormat)
+SceneGraphics::SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::TargetFormat const& target)
 : mDevice(device.device())
 {
   std::string const shaders = vulkan::shaderFolder();
-  mProgram.reset(new vulkan::Program(device, shaders + "uber.vert.spv", shaders + "uber.frag.spv", 1,
-    vulkan::RenderTarget::ColorFormat, depthStencilFormat));
+  mProgram.reset(new vulkan::Program(device, shaders + "uber.vert.spv", shaders + "uber.frag.spv", 1, target));
   for(int q = 0; q < 4; ++q)
     mSamplers[q] = createSampler(mDevice, (q & 1) != 0, (q & 2) != 0);
 

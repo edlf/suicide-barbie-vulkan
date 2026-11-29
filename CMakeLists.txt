@@ -102,3 +102,23 @@ set_target_properties(SuicideBarbie PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY ${C
 
 # the asset tools
 add_subdirectory(Tools)
+
+# The package (dist.ps1): the demo, its shaders and the data it loads share one folder, so it runs from there.
+# Of BarbieData only the exported scenes, the intro images and animation and the music are needed.
+install(TARGETS SuicideBarbie RUNTIME DESTINATION .)
+install(DIRECTORY ${CMAKE_BINARY_DIR}/shaders/ DESTINATION shaders FILES_MATCHING PATTERN "*.spv")
+install(DIRECTORY BarbieData/ DESTINATION .
+  FILES_MATCHING
+    REGEX "/vulkan/[^/]+$"
+    REGEX "/intro/[^/]+\\.(tga|bin)$"
+    REGEX "/music/[^/]+\\.wav$"
+  REGEX "/intro/logo$" EXCLUDE)
+
+set(CPACK_PACKAGE_NAME SuicideBarbie)
+set(CPACK_PACKAGE_FILE_NAME SuicideBarbie-${CMAKE_SYSTEM_NAME})
+if(WIN32)
+  set(CPACK_GENERATOR ZIP)
+else()
+  set(CPACK_GENERATOR TGZ)
+endif()
+include(CPack)

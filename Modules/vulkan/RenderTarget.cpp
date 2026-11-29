@@ -19,9 +19,22 @@ VkFormat RenderTarget::pickDepthFormat(VkPhysicalDevice physicalDevice)
   throw std::runtime_error("the GPU has no depth format with a stencil buffer");
 }
 
-RenderTarget::RenderTarget(Device const& device, VkExtent2D extent, Depth depth)
-: mDevice(device), mExtent(extent), mHasDepth(depth == WithDepth), mDepthFormat(pickDepthFormat(device.physicalDevice())),
+VkSampleCountFlagBits RenderTarget::pickSampleCount(VkPhysicalDevice physicalDevice, VkSampleCountFlagBits wanted)
+{
+  VkPhysicalDeviceProperties properties;
+  vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+  VkSampleCountFlags const supported = properties.limits.framebufferColorSampleCounts &
+    properties.limits.framebufferDepthSampleCounts & properties.limits.framebufferStencilSampleCounts;
+  uint32_t samples = wanted;
+  while(samples > VK_SAMPLE_COUNT_1_BIT && !(supported & samples))
+    samples >>= 1;
+  return static_cast<VkSampleCountFlagBits>(samples);
+}
+
+RenderTarget::RenderTarget(Device const& device, VkExtent2D extent, Depth depth, VkSampleCountFlagBits samples)
+: mDevice(device), mExtent(extent), mHasDepth(depth == WithDepth), mDepthFormat(pickDepthFormat(device.physicalDevice())), mSamples(samples),
   mColorImage(VK_NULL_HANDLE), mColorMemory(VK_NULL_HANDLE), mColorView(VK_NULL_HANDLE),
+  mMultisampledImage(VK_NULL_HANDLE), mMultisampledMemory(VK_NULL_HANDLE), mMultisampledView(VK_NULL_HANDLE),
   mDepthImage(VK_NULL_HANDLE), mDepthMemory(VK_NULL_HANDLE), mDepthView(VK_NULL_HANDLE)
 {
   create();
@@ -39,15 +52,28 @@ void RenderTarget::resize(VkExtent2D extent)
   create();
 }
 
+TargetFormat RenderTarget::format() const
+{
+  TargetFormat const format = { ColorFormat, mHasDepth ? mDepthFormat : VK_FORMAT_UNDEFINED, mSamples };
+  return format;
+}
+
 void RenderTarget::create()
 {
+  VkDevice const device = mDevice.device();
   mColorImage = createImage(ColorFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-    VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, mColorMemory);
-  mColorView = createImageView(mDevice.device(), mColorImage, ColorFormat, VK_IMAGE_ASPECT_COLOR_BIT);
+    VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SAMPLE_COUNT_1_BIT, mColorMemory);
+  mColorView = createImageView(device, mColorImage, ColorFormat, VK_IMAGE_ASPECT_COLOR_BIT);
+  if(multisampled())
+  {
+    mMultisampledImage = createImage(ColorFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT,
+      mSamples, mMultisampledMemory);
+    mMultisampledView = createImageView(device, mMultisampledImage, ColorFormat, VK_IMAGE_ASPECT_COLOR_BIT);
+  }
   if(!mHasDepth)
     return;
-  mDepthImage = createImage(mDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, mDepthMemory);
-  mDepthView = createImageView(mDevice.device(), mDepthImage, mDepthFormat, VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+  mDepthImage = createImage(mDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, mSamples, mDepthMemory);
+  mDepthView = createImageView(device, mDepthImage, mDepthFormat, VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
 }
 
 void RenderTarget::destroy()
@@ -56,15 +82,18 @@ void RenderTarget::destroy()
   vkDestroyImageView(device, mDepthView, 0);
   vkDestroyImage(device, mDepthImage, 0);
   vkFreeMemory(device, mDepthMemory, 0);
+  vkDestroyImageView(device, mMultisampledView, 0);
+  vkDestroyImage(device, mMultisampledImage, 0);
+  vkFreeMemory(device, mMultisampledMemory, 0);
   vkDestroyImageView(device, mColorView, 0);
   vkDestroyImage(device, mColorImage, 0);
   vkFreeMemory(device, mColorMemory, 0);
-  mDepthView = mColorView = VK_NULL_HANDLE;
-  mDepthImage = mColorImage = VK_NULL_HANDLE;
-  mDepthMemory = mColorMemory = VK_NULL_HANDLE;
+  mDepthView = mMultisampledView = mColorView = VK_NULL_HANDLE;
+  mDepthImage = mMultisampledImage = mColorImage = VK_NULL_HANDLE;
+  mDepthMemory = mMultisampledMemory = mColorMemory = VK_NULL_HANDLE;
 }
 
-VkImage RenderTarget::createImage(VkFormat format, VkImageUsageFlags usage, VkDeviceMemory& memory) const
+VkImage RenderTarget::createImage(VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkDeviceMemory& memory) const
 {
   VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
   info.imageType = VK_IMAGE_TYPE_2D;
@@ -74,7 +103,7 @@ VkImage RenderTarget::createImage(VkFormat format, VkImageUsageFlags usage, VkDe
   info.extent.depth = 1;
   info.mipLevels = 1;
   info.arrayLayers = 1;
-  info.samples = VK_SAMPLE_COUNT_1_BIT;
+  info.samples = samples;
   info.tiling = VK_IMAGE_TILING_OPTIMAL;
   info.usage = usage;
   VkImage image = VK_NULL_HANDLE;

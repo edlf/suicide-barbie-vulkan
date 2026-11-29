@@ -3,6 +3,7 @@
 
 #include "Device.h"
 #include "DrawState.h"
+#include "RenderTarget.h"
 #include <map>
 #include <string>
 
@@ -10,12 +11,12 @@ namespace mutalisk { namespace vulkan
 {
   // A vertex and fragment shader pair with its pipelines. Its resources are pushed with every draw:
   // binding 0 is a uniform buffer, the bindings after it are textures with their samplers.
-  // The viewport, scissor and blend constants are dynamic state; VK_FORMAT_UNDEFINED draws without a depth buffer.
+  // The viewport, scissor and blend constants are dynamic state. The pipelines draw into targets of one format.
   class Program
   {
   public:
     Program(Device const& device, std::string const& vertexShaderPath, std::string const& fragmentShaderPath, uint32_t textureCount,
-      VkFormat colorFormat, VkFormat depthStencilFormat);
+      TargetFormat const& target);
     ~Program();
 
     VkPipelineLayout layout() const { return mLayout; }
@@ -40,8 +41,7 @@ namespace mutalisk { namespace vulkan
     VkDescriptorSetLayout mResourceLayout;
     VkPipelineLayout mLayout;
     uint32_t mTextureCount;
-    VkFormat mColorFormat;
-    VkFormat mDepthStencilFormat;
+    TargetFormat mTarget;
     std::map<KeyT, VkPipeline> mPipelines;
   };
 

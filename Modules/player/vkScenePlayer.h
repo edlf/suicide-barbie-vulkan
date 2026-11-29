@@ -26,7 +26,7 @@ namespace mutalisk
 class SceneGraphics
 {
 public:
-  SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& frames, VkFormat depthStencilFormat);
+  SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::TargetFormat const& target);
   ~SceneGraphics();
 
   vulkan::Program& program() { return *mProgram; }

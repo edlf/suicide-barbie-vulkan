@@ -35,8 +35,8 @@ class ScreenGraphics
 public:
   enum Shader { Textured, Threshold, Blur };
 
-  // the colour rectangles are drawn over the scene, so they are made for its depth format
-  ScreenGraphics(vulkan::Device const& device, vulkan::FrameArena& arena, VkFormat sceneDepthStencilFormat);
+  // the colour rectangles are drawn over the scene, so they are made for its target; the textured ones for single sampled colour images
+  ScreenGraphics(vulkan::Device const& device, vulkan::FrameArena& arena, vulkan::TargetFormat const& scene);
   ~ScreenGraphics();
 
   // into the scene being drawn
