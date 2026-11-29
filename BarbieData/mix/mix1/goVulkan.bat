@@ -1,0 +1,7 @@
+@pushd "%~dp0"
+@call "..\..\exportTools.bat" || goto end
+@if exist "vulkan\mix1.msk" del "vulkan\mix1.msk"
+"%MUTALISK_TOOLS%\ImportScene.exe" mix1.fbx >mix1.fbx.out
+@if not exist "vulkan\mix1.msk" (echo Export of %~dp0mix1.fbx failed, see mix1.fbx.out& verify bad 2>nul& goto end)
+:end
+@popd & exit /b %errorlevel%

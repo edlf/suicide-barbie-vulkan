@@ -1,0 +1,98 @@
+#ifndef MUTALISK__DEMOPLAYER_H_
+#define MUTALISK__DEMOPLAYER_H_
+
+#include "cfg.h"
+#include "platform.h"
+#include <Modules/mutalisk/mutalisk.h>
+
+namespace mutalisk
+{
+  class BaseDemoPlayer
+  {
+  public:
+    struct Scene
+    {
+      std::auto_ptr<mutalisk::data::scene>  blueprint;
+      mutable std::unique_ptr<RenderableSceneT>  renderable;
+      mutable float              startTime;
+      std::string                pathPrefix;
+      float                  znear;
+      float                  zfar;
+
+      Scene() : startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
+    };
+    typedef void(*OnDrawT)(mutalisk::RenderableSceneT const&);
+
+    struct PostProcessSettings {
+      PostProcessSettings() : strength(0), threshold(0), srcModifier(0), dstModifier(255), quality(3) {}
+      float strength;
+      unsigned threshold;
+      unsigned srcModifier;
+      unsigned dstModifier;
+      unsigned quality;
+    };
+
+  public:
+    virtual ~BaseDemoPlayer() {}
+
+    // script interface
+    void clear();
+    void clearZ();
+    void clearColor();
+
+    Scene const& load(Scene& scene, std::string const& sceneName);
+    void draw(Scene const& scene, OnDrawT onDraw, float timeScale = 1.0f);
+    void draw(Scene const& scene, float timeScale = 1.0f);
+    void pause(Scene const& scene) {
+        (void) scene;
+    }
+    void restart(Scene const& scene);
+    float sceneTime(Scene const& scene);
+
+    void ppBloom(float strength, unsigned threshold = 0, unsigned srcModifier = 0, unsigned dstModifier = 255, unsigned quality = 3);
+    void blink() {}
+
+    // getters
+    unsigned frame() const { return mCurrFrame; }
+    float time() const { return mCurrTime; }
+    PostProcessSettings const& ppSettings() const { return mPPSettings; }
+
+  public:
+    // system interface
+    enum nPhase { UpdatePhase, RenderPhase };
+    void setPhase(nPhase phase);
+    void setTime(float t);
+    void setPath(std::string const& pathPrefix);
+    void platformSetup(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::FrameArena& arena, SceneGraphics& graphics);
+    // the commands the render phase records into, inside the rendering of a target of this size
+    void beginFrame(VkCommandBuffer commands, VkExtent2D targetSize);
+    void start() { onStart(); }
+    void processJobQueue();
+
+  protected:
+    virtual void onStart() = 0;
+
+  protected:
+    RenderContextT  renderContext;
+    float      mCurrTime;
+    unsigned    mCurrFrame;
+    std::string    mPathPrefix;
+    PostProcessSettings
+            mPPSettings;
+    nPhase      mPhase;
+
+  public:
+    struct IJob
+    {
+      virtual ~IJob() {}
+      virtual void process() = 0;
+    };
+    std::vector<IJob*>
+            mJobQueue;
+
+
+  };
+
+} // namespace mutalisk
+
+#endif // MUTALISK__DEMOPLAYER_H_
