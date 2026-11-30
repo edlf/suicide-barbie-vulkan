@@ -1,6 +1,9 @@
 #ifndef MUTANT_KEYSEARCH_ALGO_H_
 #define MUTANT_KEYSEARCH_ALGO_H_
 
+#include <cstddef>
+#include <limits>
+
 namespace mutant
 {
   ////////////////////////////////////////////////

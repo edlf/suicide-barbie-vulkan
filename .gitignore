@@ -19,6 +19,8 @@ mono_crash.*
 
 # Build results
 [Dd]ebug/
+# the debug overlay is source code, not a build folder
+!Modules/debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/

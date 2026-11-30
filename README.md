@@ -25,6 +25,12 @@ cmake --build build/cmake --config Release
 * It runs from the `BarbieData` folder: start it there, or from Visual Studio, where the debugger's working directory is already set to it
 * Debug builds open a console and turn on the Vulkan validation layers when they are installed
 
+On Linux, `./build.sh` configures and builds in `build/linux-release` (`./build.sh Debug` in `build/linux-debug`; `--package` also writes
+`build/package/SuicideBarbie-Linux.tar.gz`). It uses the system CMake and Vulkan SDK when they are recent enough, and otherwise downloads
+a pinned, checksum-verified CMake 3.31 and LunarG Vulkan SDK into `build/deps`, so no root access is needed. A C++ compiler and the
+X11/Wayland and audio development headers SDL3 builds against must be installed (the list is at the top of the script).
+Run the demo from `BarbieData`: `cd BarbieData && ../build/linux-release/bin/SuicideBarbie`.
+
 
 #### Packaging
 `powershell -ExecutionPolicy Bypass -File dist.ps1` builds the demo in Release and packs it into `build\package\SuicideBarbie-Windows.zip`:

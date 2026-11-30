@@ -29,7 +29,7 @@ set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 # only the window, events and audio are used; SDL's own 2D renderer and GPU API are not needed
-foreach(unused SDL_RENDER SDL_GPU SDL_CAMERA SDL_JOYSTICK SDL_HAPTIC SDL_SENSOR SDL_POWER SDL_DIALOG SDL_TRAY)
+foreach(unused SDL_RENDER SDL_GPU SDL_CAMERA SDL_JOYSTICK SDL_HAPTIC SDL_SENSOR SDL_POWER SDL_DIALOG SDL_TRAY SDL_X11_XTEST)
   set(${unused} OFF CACHE BOOL "" FORCE)
 endforeach()
 FetchContent_MakeAvailable(SDL3 stb imgui)
