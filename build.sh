@@ -104,9 +104,11 @@ build_demo() {
   if command -v ninja >/dev/null; then
     generator=(-G Ninja)
   fi
-  if [[ ! -f "$folder/CMakeCache.txt" ]]; then
-    cmake -S "$ROOT" -B "$folder" "${generator[@]}" -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+  if [[ -f "$folder/CMakeCache.txt" ]]; then
+    generator=()
   fi
+  # configured on every build, so the source globs in CMakeLists.txt see files that were added or removed
+  cmake -S "$ROOT" -B "$folder" "${generator[@]}" -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
   cmake --build "$folder" --parallel "$(nproc)"
 }
 
