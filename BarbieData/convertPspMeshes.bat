@@ -1,5 +1,5 @@
-@rem Replaces the exported meshes of the current scene folder by the more complete ones of the PSP release in its psp
-@rem folder: the FBX files of some scenes are older than the models the release was made from.
+@rem Replaces the exported meshes of the current scene folder by the more complete ones of the first PSP release candidate
+@rem in its psp folder: the final FBX files of some scenes had polygons removed for speed after it.
 @rem Called by the goVulkan.bat of those scenes after ImportScene.
 @setlocal
 @set failed=0

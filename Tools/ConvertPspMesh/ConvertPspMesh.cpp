@@ -1,6 +1,6 @@
 // Converts a mesh of the PSP release (a .msh of its psp folders) into the mesh format of the Vulkan player.
-// Some models of the release are more complete than the FBX files in the repository; their PSP meshes are kept
-// next to the scenes and converted by the export scripts.
+// The final FBX files of some scenes had polygons removed for speed after the first release candidate; the demo uses
+// the more complete meshes of that candidate, kept next to those scenes and converted by their export scripts.
 //
 // usage: ConvertPspMesh <PSP .msh> <output .msh>
 // Only rigid triangle lists with texture coordinates, normals, positions and optionally colours are supported.
