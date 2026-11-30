@@ -1,6 +1,7 @@
 #ifndef MUTALISK_VULKAN_FRAME_LOOP_H_
 #define MUTALISK_VULKAN_FRAME_LOOP_H_
 
+#include "Barriers.h"
 #include "Swapchain.h"
 
 namespace mutalisk { namespace vulkan
@@ -17,9 +18,10 @@ namespace mutalisk { namespace vulkan
     bool begin(VkExtent2D windowSize);
     VkCommandBuffer commands() const { return mFrames[mFrame].commands; }
     VkImage windowImage() const { return mSwapchain.image(mImage); }
+    VkImageView windowView() const { return mSwapchain.view(mImage); }
     VkExtent2D windowExtent() const { return mSwapchain.extent(); }
-    // finishes recording, submits and presents; the window image must be a transfer destination by then
-    void end(VkExtent2D windowSize);
+    // finishes recording, submits and presents; windowImageUse is what the frame last did with the window image
+    void end(VkExtent2D windowSize, ImageUse const& windowImageUse);
 
     // for uploads: commands recorded between these two run to completion in submitOneTimeCommands
     VkCommandBuffer beginOneTimeCommands();

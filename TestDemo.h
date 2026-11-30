@@ -6,6 +6,9 @@
 #include <Modules/player/Timeline.h>
 #include <Modules/player/DemoPlayer.h>
 
+#include <string>
+#include <vector>
+
 
 class TestDemo : public mutalisk::BaseDemoPlayer
 {
@@ -57,16 +60,42 @@ class TestDemo : public mutalisk::BaseDemoPlayer
     Scene  end;
   };
 
+public:
+  // where a scene of the timeline starts
+  struct SceneCue
+  {
+    std::string name;
+    float start;
+  };
+
+private:
+  struct ScriptEntry
+  {
+    Item item;
+    char const* name;
+  };
+
   Scenes              scn;
   TimelineT           timeline;
+  std::vector<Item>   mSceneItems;
+  std::vector<SceneCue> mSceneCues;
   float               timeOffset;
+  bool                ended;
 
   unsigned            phone2MirrorActorId;
   unsigned            phone2ReflectorActorId;
 
 public:
-  TestDemo() : timeOffset(0) {}
+  // the demo ends there, when the music has faded out
+  static float const EndTime;
+
+  TestDemo() : timeOffset(0), ended(false) {}
   void updateFrame(float t);
+  // continues from any time as if the demo had played up to it
+  void jumpTo(float t);
+  std::vector<SceneCue> const& sceneCues() const { return mSceneCues; }
+  // the timeline reached the end of the demo
+  bool hasEnded() const { return ended; }
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);
 

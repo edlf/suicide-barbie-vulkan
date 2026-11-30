@@ -85,7 +85,7 @@ namespace
 
 Device::Device(SDL_Window& window)
 : mInstance(VK_NULL_HANDLE), mMessenger(VK_NULL_HANDLE), mSurface(VK_NULL_HANDLE), mPhysicalDevice(VK_NULL_HANDLE),
-  mDevice(VK_NULL_HANDLE), mQueue(VK_NULL_HANDLE), mQueueFamily(0), mPushDescriptorSet(0)
+  mDevice(VK_NULL_HANDLE), mQueue(VK_NULL_HANDLE), mQueueFamily(0), mPushDescriptorSet(0), mHasMemoryBudget(false)
 {
   createInstance();
   if(!SDL_Vulkan_CreateSurface(&window, mInstance, 0, &mSurface))
@@ -166,7 +166,10 @@ void Device::pickPhysicalDevice()
     VkPhysicalDeviceProperties properties;
     vkGetPhysicalDeviceProperties(devices[q], &properties);
     int const family = graphicsFamily(devices[q], mSurface);
-    if(properties.apiVersion < VK_API_VERSION_1_3 || family < 0 || !hasDeviceExtension(devices[q], VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME))
+    VkPhysicalDeviceFeatures features;
+    vkGetPhysicalDeviceFeatures(devices[q], &features);
+    if(properties.apiVersion < VK_API_VERSION_1_3 || family < 0 || !features.depthClamp ||
+      !hasDeviceExtension(devices[q], VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME))
       continue;
 
     int const score = (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 2 : 1;
@@ -179,7 +182,7 @@ void Device::pickPhysicalDevice()
     }
   }
   if(!mPhysicalDevice)
-    throw std::runtime_error("no Vulkan 1.3 device with push descriptors can draw to the window");
+    throw std::runtime_error("no Vulkan 1.3 device with push descriptors and depth clamping can draw to the window");
 }
 
 void Device::createDevice()
@@ -194,13 +197,24 @@ void Device::createDevice()
   features13.dynamicRendering = VK_TRUE;
   features13.synchronization2 = VK_TRUE;
 
-  char const* const extensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME };
+  // VK_EXT_memory_budget, when there is one, only tells the debug overlay how much video memory is in use
+  std::vector<char const*> extensions;
+  extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+  extensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+  mHasMemoryBudget = hasDeviceExtension(mPhysicalDevice, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+  if(mHasMemoryBudget)
+    extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+  // the PSP draws what is nearer than the near plane instead of clipping it, the scenes rely on that
+  VkPhysicalDeviceFeatures features = {};
+  features.depthClamp = VK_TRUE;
+
   VkDeviceCreateInfo info = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
   info.pNext = &features13;
+  info.pEnabledFeatures = &features;
   info.queueCreateInfoCount = 1;
   info.pQueueCreateInfos = &queueInfo;
-  info.enabledExtensionCount = 2;
-  info.ppEnabledExtensionNames = extensions;
+  info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+  info.ppEnabledExtensionNames = extensions.data();
   check(vkCreateDevice(mPhysicalDevice, &info, 0, &mDevice), "vkCreateDevice");
   vkGetDeviceQueue(mDevice, mQueueFamily, 0, &mQueue);
   mPushDescriptorSet = reinterpret_cast<PFN_vkCmdPushDescriptorSetKHR>(vkGetDeviceProcAddr(mDevice, "vkCmdPushDescriptorSetKHR"));
@@ -214,6 +228,19 @@ uint32_t Device::memoryType(uint32_t allowedTypes, VkMemoryPropertyFlags propert
     if((allowedTypes & (1u << type)) && (memory.memoryTypes[type].propertyFlags & properties) == properties)
       return type;
   throw std::runtime_error("no Vulkan memory type has the required properties");
+}
+
+uint64_t Device::videoMemoryInUse() const
+{
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT budget = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT };
+  VkPhysicalDeviceMemoryProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2 };
+  properties.pNext = &budget;
+  vkGetPhysicalDeviceMemoryProperties2(mPhysicalDevice, &properties);
+  uint64_t used = 0;
+  for(uint32_t heap = 0; heap < properties.memoryProperties.memoryHeapCount; ++heap)
+    if(properties.memoryProperties.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
+      used += budget.heapUsage[heap];
+  return used;
 }
 
 } // namespace vulkan

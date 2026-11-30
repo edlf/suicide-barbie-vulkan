@@ -30,6 +30,10 @@ namespace mutalisk { namespace vulkan
     // from VK_KHR_push_descriptor, which every draw uses to hand over its resources
     PFN_vkCmdPushDescriptorSetKHR pushDescriptorSet() const { return mPushDescriptorSet; }
 
+    // whether the GPU reports its memory use (VK_EXT_memory_budget), and the bytes of its device local heaps in use
+    bool reportsVideoMemory() const { return mHasMemoryBudget; }
+    uint64_t videoMemoryInUse() const;
+
   private:
     Device(Device const&);
     Device& operator=(Device const&);
@@ -47,6 +51,7 @@ namespace mutalisk { namespace vulkan
     uint32_t mQueueFamily;
     std::string mName;
     PFN_vkCmdPushDescriptorSetKHR mPushDescriptorSet;
+    bool mHasMemoryBudget;
   };
 
 } // namespace vulkan

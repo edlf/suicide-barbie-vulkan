@@ -181,6 +181,8 @@ VkPipeline Program::createPipeline(DrawState const& state, VertexLayout const& v
   viewport.scissorCount = 1;
 
   VkPipelineRasterizationStateCreateInfo rasterization = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
+  // as on the PSP, which never enables its clip planes: geometry nearer than the near plane is drawn, not clipped
+  rasterization.depthClampEnable = VK_TRUE;
   rasterization.polygonMode = VK_POLYGON_MODE_FILL;
   rasterization.cullMode = cullModeFor(state.cull);
   rasterization.frontFace = VK_FRONT_FACE_CLOCKWISE;

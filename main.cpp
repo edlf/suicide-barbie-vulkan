@@ -1,7 +1,7 @@
 // Suicide Barbie, the Vulkan and SDL3 player. Run it from the BarbieData folder.
 //
 // Keys: Space pause, Left/Right seek one second (with Alt a hundredth), Up/Down speed, R restart,
-// F11 or Alt+Enter full screen, Esc quit.
+// F11 or Alt+Enter full screen, F12 the frame time and memory overlay, Esc quit.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -9,6 +9,7 @@
 #include "Blinky.h"
 #include "Intro.h"
 #include "TestDemo.h"
+#include <Modules/debug/Overlay.h>
 #include <Modules/player/MusicPlayer.h>
 #include <Modules/player/vkScenePlayer.h>
 #include <Modules/player/vkScreenEffects.h>
@@ -40,25 +41,32 @@ namespace
   {
   public:
     explicit DemoClock(mutalisk::MusicPlayer& music)
-    : mMusic(music), mTime(0.0), mSpeed(1.0), mPaused(false), mTimeAfterLastFrame(-1.0) {}
+    : mMusic(music), mTime(0.0), mSpeed(1.0), mPaused(false), mTimeAfterLastFrame(-1.0), mMusicHalted(true) {}
 
     double time() const { return mTime; }
     double speed() const { return mSpeed; }
     bool paused() const { return mPaused; }
 
     void togglePause() { mPaused = !mPaused; }
-    void seek(double seconds) { mTime = (mTime + seconds > 0.0) ? mTime + seconds : 0.0; }
-    void changeSpeed(double step) { mSpeed = SDL_clamp(mSpeed + step, 0.0, 4.0); }
-    void restart() { mTime = 0.0; mSpeed = 1.0; }
+    void seekTo(double seconds) { mTime = (seconds > 0.0) ? seconds : 0.0; }
+    void setSpeed(double speed) { mSpeed = SDL_clamp(speed, 0.0, MaximumSpeed); }
 
+    // The music restarts where the demo is after a pause, a speed change or a seek; once it has played to its end,
+    // the time goes on without it.
     void advance(double elapsedSeconds)
     {
       bool const userSeeked = mTime != mTimeAfterLastFrame;
       bool const normalSpeed = std::fabs(mSpeed - 1.0) < SpeedStep / 2;
       if(mPaused || !normalSpeed)
+      {
         mMusic.stop();
-      else if(userSeeked || !mMusic.isPlaying())
+        mMusicHalted = true;
+      }
+      else if(userSeeked || mMusicHalted)
+      {
         mMusic.play(mTime);
+        mMusicHalted = false;
+      }
 
       if(mMusic.isPlaying())
         mTime = mMusic.position();
@@ -68,6 +76,7 @@ namespace
     }
 
     static double const SpeedStep;
+    static double const MaximumSpeed;
 
   private:
     mutalisk::MusicPlayer& mMusic;
@@ -75,9 +84,11 @@ namespace
     double mSpeed;
     bool mPaused;
     double mTimeAfterLastFrame;
+    bool mMusicHalted;
   };
 
   double const DemoClock::SpeedStep = 0.02;
+  double const DemoClock::MaximumSpeed = 4.0;
 
   struct SdlSession
   {
@@ -112,7 +123,7 @@ namespace
     return extent;
   }
 
-  class DemoApp
+  class DemoApp : public debug::Playback
   {
   public:
     DemoApp()
@@ -120,7 +131,8 @@ namespace
       mArena(mDevice, FrameArenaBytes), mTarget(mDevice, screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth,
         mutalisk::vulkan::RenderTarget::pickSampleCount(mDevice.physicalDevice(), SceneSamples)),
       mSceneGraphics(mDevice, mFrames, mTarget.format()), mScreenGraphics(mDevice, mArena, mTarget.format()),
-      mScreenEffects(mDevice, mScreenGraphics), mIntro(mDevice, mFrames, mScreenGraphics, "intro/"), mClock(mMusic), mRunning(true)
+      mScreenEffects(mDevice, mScreenGraphics), mIntro(mDevice, mFrames, mScreenGraphics, "intro/"), mClock(mMusic),
+      mOverlay(*mWindow, mDevice, mSwapchain, *this), mRunning(true)
     {
       SDL_Log("Vulkan device: %s, %dx antialiasing", mDevice.name().c_str(), static_cast<int>(mTarget.format().samples));
       loadMusic();
@@ -142,12 +154,31 @@ namespace
         Uint64 const now = SDL_GetTicksNS();
         double const elapsed = static_cast<double>(now - previous) / 1e9;
         previous = now;
+        mOverlay.recordFrame(static_cast<float>(elapsed));
         if(mIntro.isFinished())
           advanceDemo(elapsed);
         else
           mIntro.advance(static_cast<float>(elapsed < MaxIntroStep ? elapsed : MaxIntroStep));
         renderFrame();
       }
+    }
+
+    // debug::Playback, for the overlay's playback window
+    double time() const { return mClock.time(); }
+    double length() const { return TestDemo::EndTime; }
+    bool paused() const { return mClock.paused(); }
+    void togglePause() { mClock.togglePause(); }
+    double speed() const { return mClock.speed(); }
+    void setSpeed(double speed) { mClock.setSpeed(speed); }
+    size_t sceneCount() const { return mDemo.sceneCues().size(); }
+    std::string const& sceneName(size_t scene) const { return mDemo.sceneCues()[scene].name; }
+    double sceneStart(size_t scene) const { return mDemo.sceneCues()[scene].start; }
+
+    void jumpTo(double seconds)
+    {
+      double const time = SDL_clamp(seconds, 0.0, static_cast<double>(TestDemo::EndTime));
+      mClock.seekTo(time);
+      mDemo.jumpTo(static_cast<float>(time));
     }
 
   private:
@@ -159,6 +190,8 @@ namespace
       mClock.advance(elapsed);
       showTimeInTitle();
       mDemo.updateFrame(static_cast<float>(mClock.time()));
+      if(mDemo.hasEnded())
+        mRunning = false;
     }
 
     void loadMusic()
@@ -187,32 +220,41 @@ namespace
 
     void handleEvent(SDL_Event const& event)
     {
+      mOverlay.handleEvent(event);
       if(event.type == SDL_EVENT_QUIT)
         mRunning = false;
       else if(event.type == SDL_EVENT_KEY_DOWN)
         handleKey(event.key);
     }
 
+    // the window keys work at any time, any other key during the intro skips it
     void handleKey(SDL_KeyboardEvent const& key)
     {
-      if(!mIntro.isFinished())
-      {
-        mIntro.skip();
-        return;
-      }
       bool const alt = (key.mod & SDL_KMOD_ALT) != 0;
+      if(key.key == SDLK_F12)
+        mOverlay.toggle();
+      else if(mOverlay.wantsKeyboard())
+        return;
+      else if(key.key == SDLK_F11 || (alt && key.key == SDLK_RETURN))
+        toggleFullscreen();
+      else if(!mIntro.isFinished())
+        mIntro.skip();
+      else
+        controlDemo(key.key, alt);
+    }
+
+    void controlDemo(SDL_Keycode key, bool alt)
+    {
       double const seekStep = alt ? 0.01 : 1.0;
-      switch(key.key)
+      switch(key)
       {
       case SDLK_ESCAPE: mRunning = false; break;
       case SDLK_SPACE:  mClock.togglePause(); break;
-      case SDLK_LEFT:   mClock.seek(-seekStep); break;
-      case SDLK_RIGHT:  mClock.seek(seekStep); break;
-      case SDLK_UP:     mClock.changeSpeed(DemoClock::SpeedStep); break;
-      case SDLK_DOWN:   mClock.changeSpeed(-DemoClock::SpeedStep); break;
-      case SDLK_R:      mClock.restart(); break;
-      case SDLK_F11:    toggleFullscreen(); break;
-      case SDLK_RETURN: if(alt) toggleFullscreen(); break;
+      case SDLK_LEFT:   jumpTo(mClock.time() - seekStep); break;
+      case SDLK_RIGHT:  jumpTo(mClock.time() + seekStep); break;
+      case SDLK_UP:     mClock.setSpeed(mClock.speed() + DemoClock::SpeedStep); break;
+      case SDLK_DOWN:   mClock.setSpeed(mClock.speed() - DemoClock::SpeedStep); break;
+      case SDLK_R:      mClock.setSpeed(1.0); jumpTo(0.0); break;
       default: break;
       }
     }
@@ -257,7 +299,16 @@ namespace
         renderDemo(commands, area);
       else
         mIntro.present(commands, mFrames.windowImage(), area);
-      mFrames.end(windowSize);
+      mFrames.end(windowSize, drawOverlay(commands));
+    }
+
+    // over the finished frame, when shown; returns what the window image was last used for
+    mutalisk::vulkan::ImageUse drawOverlay(VkCommandBuffer commands)
+    {
+      if(!mOverlay.visible())
+        return mutalisk::vulkan::use::TransferDestination;
+      mOverlay.draw(commands, mFrames.windowImage(), mFrames.windowView(), mFrames.windowExtent());
+      return mutalisk::vulkan::use::ColorTarget;
     }
 
     void renderDemo(VkCommandBuffer commands, VkRect2D const& area)
@@ -339,6 +390,7 @@ namespace
     mutalisk::MusicPlayer mMusic;
     DemoClock mClock;
     TestDemo mDemo;
+    debug::Overlay mOverlay;
     bool mRunning;
   };
 

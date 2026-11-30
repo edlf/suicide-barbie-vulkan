@@ -139,9 +139,13 @@ namespace
 
   float const DegreesToRadians = 3.14159265358979f / 180.0f;
 
+  // The near plane is the scene's, as on the PSP, for the same depth precision; what is nearer is still drawn, with
+  // depth clamping (see Program.cpp). The far plane stays far away: the PSP shows the backgrounds beyond the scenes' zfar.
+  float const FarPlane = 40000.0f;
+
   void setProjection(RenderContext& rc, float fovy, float aspect)
   {
-    rc.projMatrix = Mat44_perspectiveFov(fovy * DegreesToRadians, aspect, 0.5f, 40000.0f);
+    rc.projMatrix = Mat44_perspectiveFov(fovy * DegreesToRadians, aspect, rc.znear, FarPlane);
   }
 
   void setCameraMatrix(RenderContext& rc, Mat44 const& camera)

@@ -2,7 +2,8 @@
 ####      Vulkan port, built with CMake
 
 The demo rendered with Vulkan 1.3, using SDL3 for the window, input and audio and GLSL shaders.
-It runs from start to end with the intro, music and effects ported from the PSP release. Any key skips the intro.
+It runs from start to end with the intro, music and effects ported from the PSP release, and like the PSP release it closes
+by itself once the music has faded out (at 557 s). Any key skips the intro.
 Windows is the platform it is built and tested on; Linux support is in progress.
 
 
@@ -10,7 +11,7 @@ Windows is the platform it is built and tested on; Linux support is in progress.
 * CMake 3.24 or newer and a C++17 compiler (Visual Studio 2022 on Windows; the one that comes with Visual Studio works)
 * The [Vulkan SDK](https://vulkan.lunarg.com/) 1.3 or newer, for the headers, the loader and `glslc`, which compiles the shaders during the build
 * A GPU and driver with Vulkan 1.3 and `VK_KHR_push_descriptor`
-* SDL3 and stb are downloaded by CMake when it configures the project (`FetchContent`), so the first configure needs an internet connection
+* SDL3, stb and Dear ImGui are downloaded by CMake when it configures the project (`FetchContent`), so the first configure needs an internet connection
 * zlib is in `zlib`, and Lua 5.5.1, used by the player and the exporter for the `.props` files, in `ThirdParty`
 * Only for exporting the assets: the [Autodesk FBX SDK 2020.3](https://aps.autodesk.com/developer/overview/fbx-sdk) (under Autodesk's own licence, so it is not included), installed in its default folder or pointed to by `FBX_SDK_DIR`. Without it `ImportScene` and `ConvertFbx` are skipped with a warning and the demo still builds
 
@@ -40,6 +41,7 @@ decide what goes in; on Linux CPack makes a `.tar.gz` from the same rules.
 | Up / Down | play faster or slower |
 | R | restart from the beginning |
 | F11, Alt+Enter | switch between fullscreen, which the demo starts in, and a window |
+| F12 | show or hide the overlay (Dear ImGui): the frame time and memory meter, and a playback window to pause, step, seek, change the speed, jump to a scene and loop it |
 | Esc | quit |
 
 

@@ -22,6 +22,9 @@ FetchContent_Declare(SDL3
 FetchContent_Declare(stb
   GIT_REPOSITORY https://github.com/nothings/stb.git
   GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799)
+FetchContent_Declare(imgui
+  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9.tar.gz
+  URL_HASH SHA256=3872a5f90df78fced023c1945f4466b654fd74573370b77b17742149763a7a7c)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -29,12 +32,23 @@ set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 foreach(unused SDL_RENDER SDL_GPU SDL_CAMERA SDL_JOYSTICK SDL_HAPTIC SDL_SENSOR SDL_POWER SDL_DIALOG SDL_TRAY)
   set(${unused} OFF CACHE BOOL "" FORCE)
 endforeach()
-FetchContent_MakeAvailable(SDL3 stb)
+FetchContent_MakeAvailable(SDL3 stb imgui)
 
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${stb_SOURCE_DIR})
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
+
+# Dear ImGui with its SDL3 and Vulkan backends, for the debug overlay (F12)
+add_library(imgui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp
+  ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp
+  ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp)
+target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(imgui PUBLIC SDL3::SDL3 Vulkan::Vulkan)
 
 # zlib 1.1 and Lua 5.5, part of the repository
 
@@ -90,8 +104,10 @@ target_link_libraries(mutalisk_effects PUBLIC mutalisk_data Vulkan::Headers)
 file(GLOB MUTALISK_VULKAN_SOURCES Modules/vulkan/*.cpp)
 list(REMOVE_ITEM MUTALISK_VULKAN_SOURCES ${CMAKE_SOURCE_DIR}/Modules/vulkan/DrawState.cpp)
 file(GLOB MUTALISK_PLAYER_SOURCES Modules/player/*.cpp)
-add_executable(SuicideBarbie main.cpp TestDemo.cpp Intro.cpp Blinky.cpp ${MUTALISK_PLAYER_SOURCES} ${MUTALISK_VULKAN_SOURCES})
-target_link_libraries(SuicideBarbie PRIVATE mutalisk_effects SDL3::SDL3 Vulkan::Vulkan stb)
+file(GLOB DEBUG_OVERLAY_SOURCES Modules/debug/*.cpp)
+add_executable(SuicideBarbie main.cpp TestDemo.cpp Intro.cpp Blinky.cpp ${MUTALISK_PLAYER_SOURCES} ${MUTALISK_VULKAN_SOURCES}
+  ${DEBUG_OVERLAY_SOURCES})
+target_link_libraries(SuicideBarbie PRIVATE mutalisk_effects SDL3::SDL3 Vulkan::Vulkan stb imgui)
 add_dependencies(SuicideBarbie shaders)
 add_custom_command(TARGET SuicideBarbie POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/shaders $<TARGET_FILE_DIR:SuicideBarbie>/shaders)

@@ -97,13 +97,14 @@ bool FrameLoop::begin(VkExtent2D windowSize)
   return true;
 }
 
-void FrameLoop::end(VkExtent2D windowSize)
+void FrameLoop::end(VkExtent2D windowSize, ImageUse const& windowImageUse)
 {
   Frame& frame = mFrames[mFrame];
-  transition(frame.commands, mSwapchain.image(mImage), VK_IMAGE_ASPECT_COLOR_BIT, use::TransferDestination, use::Present);
+  transition(frame.commands, mSwapchain.image(mImage), VK_IMAGE_ASPECT_COLOR_BIT, windowImageUse, use::Present);
   check(vkEndCommandBuffer(frame.commands), "vkEndCommandBuffer");
 
-  VkPipelineStageFlags const waitStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+  // the first write to the window image, a copy or the overlay's drawing, waits for the image to be acquired
+  VkPipelineStageFlags const waitStage = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
   VkSubmitInfo submit = { VK_STRUCTURE_TYPE_SUBMIT_INFO };
   submit.waitSemaphoreCount = 1;
   submit.pWaitSemaphores = &frame.imageAcquired;

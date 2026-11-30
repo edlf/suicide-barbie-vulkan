@@ -58,10 +58,13 @@ namespace mutalisk
       run(ctx);
     }
 
+    // to any frame, forwards or backwards; the items flagged Once at or before it are not called
     void jump(Context& ctx, unsigned frame)
     {
+      (void) ctx;
       for(typename RunningScriptsT::iterator it = mScripts.begin(); it != mScripts.end(); ++it)
       {
+        it->second = (unsigned)-1;
         for(unsigned currScriptIt = 0; currScriptIt < it->first.size(); ++currScriptIt)
         {
           if(frame >= it->first[currScriptIt].startFrame)

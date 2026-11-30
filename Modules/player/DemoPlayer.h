@@ -59,7 +59,8 @@ namespace mutalisk
 
   public:
     // system interface
-    enum nPhase { UpdatePhase, RenderPhase };
+    // ClockPhase only starts the clocks of the scenes drawn, for replaying the script up to a time after a jump
+    enum nPhase { UpdatePhase, RenderPhase, ClockPhase };
     void setPhase(nPhase phase);
     void setTime(float t);
     void setPath(std::string const& pathPrefix);
@@ -71,6 +72,8 @@ namespace mutalisk
 
   protected:
     virtual void onStart() = 0;
+    // every loaded scene starts its clock again the next time it is drawn
+    void restartAllScenes();
 
   protected:
     RenderContextT  renderContext;
@@ -80,6 +83,10 @@ namespace mutalisk
     PostProcessSettings
             mPPSettings;
     nPhase      mPhase;
+    std::vector<Scene const*> mLoadedScenes;
+
+  private:
+    void startClock(Scene const& scene);
 
   public:
     struct IJob

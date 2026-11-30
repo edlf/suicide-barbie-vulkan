@@ -6,6 +6,29 @@
 
 #define S_FUNC(f) (&SelfT::f)
 
+float const TestDemo::EndTime = 557.0f;
+
+namespace
+{
+  // a scene's clock started at 0 would read as not started
+  float const FirstFrameDelay = 0.001f;
+}
+
+// Plays the script from the start up to the time, only starting the scenes' clocks, so that every scene
+// continues as if the demo had played up to there.
+void TestDemo::jumpTo(float t)
+{
+  restartAllScenes();
+  for(size_t q = 0; q < mSceneItems.size() && mSceneItems[q].startFrame <= mutalisk::timeToFrame(t); ++q)
+  {
+    setTime(static_cast<float>(mSceneItems[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
+    setPhase(ClockPhase);
+    (this->*mSceneItems[q].func)();
+  }
+  timeline.jump(*this, mutalisk::timeToFrame(t));
+  setTime(t);
+}
+
 void TestDemo::updateFrame(float t)
 {
   setTime(t + timeOffset);
@@ -119,58 +142,63 @@ namespace {
 void TestDemo::onStart() {
   timeOffset = 0;
 
+  // the scenes of the demo and when they start; the names are shown by the debug overlay
+#define SCENE(seconds, hundredths, function) { Item(seconds, ms(hundredths), S_FUNC(function)), #function }
+  ScriptEntry const entries[] = {
+    SCENE(0, 00, walk),
+    SCENE(11, 00, walk_far),
+    SCENE(23, 05, logo),
+    SCENE(32, 75, logo_x_flower),
+    SCENE(35, 71, face_on_flower),
+    SCENE(48, 80, flower),
+    SCENE(50, 00, flower_x_spiral),
+    SCENE(55, 00, spiral),
+    SCENE(61, 46, phone1),
+    SCENE(68, 64, phone1_x__),
+    SCENE(69, 14, phone__x_2),
+    SCENE(69, 64, phone2), // 14 + (114 - 64)
+    SCENE(76, 32, phone2_x__),
+    SCENE(76, 82, phone__x_3),
+    SCENE(77, 32, phone3), // 82 + (82 - 32)
+    SCENE(84, 00, phone3_x__),
+    SCENE(84, 50, phone__x_4),
+    SCENE(85, 00, phone4), // (32 + 82)/2
+    SCENE(92, 18, text0),
+    SCENE(93, 0, text),
+    SCENE(115, 22, jealousy),
+    SCENE(122, 90, beer1),
+    SCENE(129.75, 71, beer2),
+    SCENE(137.75, 51, garlic1),
+    SCENE(145.60f, 32, garlic2),
+    SCENE(153.50, 13, mix1),
+    SCENE(164.25, 13, mix2),
+    SCENE(169.25, 13, mix3),
+    SCENE(184, 34, reload),
+    SCENE(186, 50, gun),
+    SCENE(196, 94, m16),
+    SCENE(207, 38, bullet1),
+    SCENE(217, 06, explodeGirl1),
+    SCENE(225, 35, bullet2),
+    SCENE(233, 64, explodeGirl2),
+    SCENE(241, 94, windowBarbie1),
+    SCENE(245, 94, windowBarbie2),
+    SCENE(250, 20, endBarbie1),
+    SCENE(286, 64, endBarbie2),
+  };
+#undef SCENE
+  for(size_t q = 0; q < sizeof(entries) / sizeof(entries[0]); ++q)
+  {
+    mSceneItems.push_back(entries[q].item);
+    SceneCue const cue = { entries[q].name, static_cast<float>(entries[q].item.startFrame) / mutalisk::FramesPerSecond };
+    mSceneCues.push_back(cue);
+  }
+  std::vector<Item> sceneScript(mSceneItems);
+  sceneScript.push_back(Item());
+  timeline.addScript(&sceneScript[0]);
+
+  // as the PSP release: the demo ends when the music has faded out
   {Item items[] = {
-    Item(0,   ms(00),    S_FUNC(walk)),
-    Item(11,  ms(00),    S_FUNC(walk_far)),
-
-    Item(23,  ms(05),    S_FUNC(logo)),
-    Item(32,  ms(75)/*ms(05)*/, S_FUNC(logo_x_flower)),
-    Item(35,  ms(71),    S_FUNC(face_on_flower)),
-    Item(48,  ms(80),    S_FUNC(flower)),
-
-    Item(50,  ms(00),    S_FUNC(flower_x_spiral)),
-    Item(55,  ms(00),    S_FUNC(spiral)),
-
-    Item(61,  ms(46),    S_FUNC(phone1)),
-    Item(68,  ms(64),    S_FUNC(phone1_x__)),
-
-    Item(69,  ms(14),    S_FUNC(phone__x_2)),
-    Item(69,  ms(64),    S_FUNC(phone2)),      // 14 + (114 - 64)
-    //    Item(75,  ms(64),    S_FUNC(phone2_noMirror)),
-    Item(76,  ms(32),    S_FUNC(phone2_x__)),
-
-    Item(76,  ms(82),    S_FUNC(phone__x_3)),
-    Item(77,  ms(32),    S_FUNC(phone3)),      // 82 + (82 - 32)
-    Item(84,  ms(00),    S_FUNC(phone3_x__)),
-
-    Item(84,  ms(50),    S_FUNC(phone__x_4)),
-    Item(85,  ms(00),    S_FUNC(phone4)),      // (32 + 82)/2
-
-    Item(92,   ms(18),    S_FUNC(text0)),
-    Item(93,   ms(0),    S_FUNC(text)),
-    Item(115,  ms(22),    S_FUNC(jealousy)),
-
-    Item(122,     ms(90),    S_FUNC(beer1)),
-    Item(129.75,  ms(71),    S_FUNC(beer2)),
-    Item(137.75,  ms(51),    S_FUNC(garlic1)),
-    Item(145.60f, ms(32),    S_FUNC(garlic2)),
-    Item(153.50,  ms(13),    S_FUNC(mix1)),
-    Item(164.25,  ms(13),    S_FUNC(mix2)),
-    Item(169.25,  ms(13),    S_FUNC(mix3)),
-
-    Item(184,  ms(34),    S_FUNC(reload)),
-    Item(186,  ms(50),    S_FUNC(gun)),
-    Item(196,  ms(94),    S_FUNC(m16)),
-    Item(207,  ms(38),    S_FUNC(bullet1)),
-    Item(217,  ms(06),    S_FUNC(explodeGirl1)),
-    Item(225,  ms(35),    S_FUNC(bullet2)),
-    Item(233,  ms(64),    S_FUNC(explodeGirl2)),
-    Item(241,  ms(94),    S_FUNC(windowBarbie1)),
-    Item(245,  ms(94),    S_FUNC(windowBarbie2)),
-    //     Item(250,  ms(20),    S_FUNC(endBarbie0)),
-    Item(250,  ms(20),    S_FUNC(endBarbie1)),
-    Item(286,  ms(64),    S_FUNC(endBarbie2)),
-
+    Item(EndTime, 0, S_FUNC(quitDemo), Item::Once),
     Item()
   };
   timeline.addScript(items);}
@@ -808,4 +836,5 @@ void TestDemo::loadEnd()
 }
 
 void TestDemo::quitDemo() {
+  ended = true;
 }

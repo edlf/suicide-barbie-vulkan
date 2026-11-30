@@ -58,12 +58,26 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.startTime = -1.0f;
   scene.znear = 1.0f;
   scene.zfar = 50.0f;
+  if(std::find(mLoadedScenes.begin(), mLoadedScenes.end(), &scene) == mLoadedScenes.end())
+    mLoadedScenes.push_back(&scene);
   return scene;
 }
 
 void BaseDemoPlayer::restart(Scene const& scene)
 {
   scene.startTime = -1.0f;
+}
+
+void BaseDemoPlayer::restartAllScenes()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    restart(*mLoadedScenes[q]);
+}
+
+void BaseDemoPlayer::startClock(Scene const& scene)
+{
+  if(scene.startTime <= 0.0f)
+    scene.startTime = time();
 }
 
 void BaseDemoPlayer::processJobQueue()
@@ -110,11 +124,13 @@ void BaseDemoPlayer::draw(Scene const& scene, OnDrawT onDraw, float timeScale)
 
   renderContext.znear = scene.znear;
   renderContext.zfar = scene.zfar;
-  if(mPhase == UpdatePhase)
+  if(mPhase == ClockPhase)
   {
-    if(scene.startTime <= 0.0f)
-      scene.startTime = time();
-
+    startClock(scene);
+  }
+  else if(mPhase == UpdatePhase)
+  {
+    startClock(scene);
     mutalisk::update(*scene.renderable, (time() - scene.startTime) * timeScale);
     mutalisk::process(*scene.renderable);
     onDraw(*scene.renderable);
