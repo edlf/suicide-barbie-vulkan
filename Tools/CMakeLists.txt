@@ -17,6 +17,10 @@ endfunction()
 add_executable(CompressIntroAnim CompressIntroAnim/CompressIntroAnim.cpp)
 make_tool(CompressIntroAnim)
 
+add_executable(ConvertPspMesh ConvertPspMesh/ConvertPspMesh.cpp)
+target_link_libraries(ConvertPspMesh PRIVATE mutalisk_data)
+make_tool(ConvertPspMesh)
+
 # the FBX SDK
 
 if(DEFINED ENV{FBX_SDK_DIR})
