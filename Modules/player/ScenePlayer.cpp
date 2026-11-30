@@ -88,15 +88,12 @@ void CSkinnedAlgos::processSkinMesh(Vec3 const* srcPositions, Vec3 const* srcNor
     float const* weights = reinterpret_cast<float const*>(srcWeightsRaw + q * srcWeightStride);
     uint8_t const* boneIndices = srcBoneIndicesRaw + q * srcBoneIndexStride;
     CTransform::t_vector accumP3( 0.0f, 0.0f, 0.0f ), accumN3( 0.0f, 0.0f, 0.0f );
-    float accumWeight = 0.0f;
 
     for( size_t w = 0; w < skinInfo.weightsPerVertex; ++w )
     {
       uint8_t boneId = boneIndices[w];
       ASSERT(boneId < worldMatrices.size());
-      // ASSERT(boneId <= lastI);
       float boneWeight = weights[w];
-      accumWeight += boneWeight;
 
       if(boneWeight < 0.001f)
         continue;

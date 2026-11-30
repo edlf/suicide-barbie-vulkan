@@ -77,9 +77,10 @@ private:
 
   Scenes              scn;
   TimelineT           timeline;
+  // the scenes' items and the load points of the timeline, replayed by jumpTo()
   std::vector<Item>   mSceneItems;
+  std::vector<Item>   mLoadItems;
   std::vector<SceneCue> mSceneCues;
-  float               timeOffset;
   bool                ended;
 
   unsigned            phone2MirrorActorId;
@@ -89,7 +90,7 @@ public:
   // the demo ends there, when the music has faded out
   static float const EndTime;
 
-  TestDemo() : timeOffset(0), ended(false) {}
+  TestDemo() : ended(false) {}
   void updateFrame(float t);
   // continues from any time as if the demo had played up to it
   void jumpTo(float t);
@@ -101,18 +102,17 @@ public:
 
 protected:
   virtual void onStart();
+  void replayUpTo(std::vector<Item> const& items, float t);
 
   void walk();
   void walk_far();
   void logo();
   void logo_x_flower();
-  void face_on_flower_w_logo();
   void face_on_flower();
   void flower();
   void flower_x_spiral();
   void spiral();
   void phone1(); void phone2(); void phone3(); void phone4();
-//  void phone2_noMirror();
   void phone1_x__(); void phone2_x__(); void phone3_x__();
   void phone__x_2(); void phone__x_3(); void phone__x_4();
 
@@ -137,29 +137,23 @@ protected:
   void explodeGirl2();
   void windowBarbie1();
   void windowBarbie2();
-  void endBarbie0();
   void endBarbie1();
   void endBarbie2();
 
   // load points
+  void loadStart();
   void loadFlower();
   void loadSpiral();
   void loadTextScene();
   void loadPhoneA();
   void loadPhoneB();
   void loadText();
-  void loadXXX();
-
   void loadDreamPre();
   void loadDreamA();
   void loadDreamB();
-  void loadWeaponScenes();
   void loadWeaponA();
-  void loadExploScenes();
   void loadWeaponB();
-  void loadWindowScenes();
   void loadWindow();
-
   void loadEndScenes();
   void loadEnd();
 

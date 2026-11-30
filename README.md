@@ -44,6 +44,14 @@ decide what goes in; on Linux CPack makes a `.tar.gz` from the same rules.
 | F12 | show or hide the overlay (Dear ImGui): the frame time and memory meter, and a playback window to pause, step, seek, change the speed, jump to a scene and loop it |
 | Esc | quit |
 
+#### Textures
+As in the PSP release, the scenes' textures are loaded and freed while the demo plays, at the release's load points
+(`TestDemo.cpp`): each loads the textures of the scenes to come and frees those of the scenes past. The files are read on a
+thread of their own and the textures made at the start of a frame (`Modules/player/vkTextureStreamer.cpp`); after a seek the
+load points up to the new time are played again, so the textures are those of playing up to it. At most about 38 MB of
+textures are on the GPU at once, against 148 MB for all of them. `SuicideBarbie --preload-textures` loads every texture
+before the demo starts instead.
+
 
 #### Exporting the assets
 The exported data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.

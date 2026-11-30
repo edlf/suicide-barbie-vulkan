@@ -18,8 +18,10 @@ namespace mutalisk
       std::string                pathPrefix;
       float                  znear;
       float                  zfar;
+      // whether the load points played by a texture plan leave its textures loaded
+      mutable bool           texturesWanted;
 
-      Scene() : startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
+      Scene() : startTime(-1.0f), znear(1.0f), zfar(50.0f), texturesWanted(false) {}
     };
     typedef void(*OnDrawT)(mutalisk::RenderableSceneT const&);
 
@@ -41,6 +43,10 @@ namespace mutalisk
     void clearColor();
 
     Scene const& load(Scene& scene, std::string const& sceneName);
+    // the textures of a loaded scene, at the load points of the PSP release (TestDemo.cpp), when they are streamed;
+    // in the ClockPhase they only change the texture plan
+    void loadTextures(Scene& scene);
+    void unloadTextures(Scene& scene);
     void draw(Scene const& scene, OnDrawT onDraw, float timeScale = 1.0f);
     void draw(Scene const& scene, float timeScale = 1.0f);
     void pause(Scene const& scene) {
@@ -64,7 +70,11 @@ namespace mutalisk
     void setPhase(nPhase phase);
     void setTime(float t);
     void setPath(std::string const& pathPrefix);
-    void platformSetup(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::FrameArena& arena, SceneGraphics& graphics);
+    void platformSetup(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::FrameArena& arena, SceneGraphics& graphics,
+      TextureStreamer& textures);
+    // on, the default: the load points load and free the scenes' textures while the demo plays;
+    // off: every scene's textures are loaded with it, before the demo starts. Set before start().
+    void setTextureStreaming(bool streaming);
     // the commands the render phase records into, inside the rendering of a target of this size
     void beginFrame(VkCommandBuffer commands, VkExtent2D targetSize);
     void start() { onStart(); }
@@ -74,6 +84,10 @@ namespace mutalisk
     virtual void onStart() = 0;
     // every loaded scene starts its clock again the next time it is drawn
     void restartAllScenes();
+    // a plan wants no textures, then the load points played in the ClockPhase add and remove them;
+    // applying it frees the textures it does not want and loads those it does
+    void startTexturePlan();
+    void applyTexturePlan();
 
   protected:
     RenderContextT  renderContext;
@@ -84,6 +98,7 @@ namespace mutalisk
             mPPSettings;
     nPhase      mPhase;
     std::vector<Scene const*> mLoadedScenes;
+    bool        mTextureStreaming = true;
 
   private:
     void startClock(Scene const& scene);

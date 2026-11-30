@@ -21,6 +21,8 @@
 namespace mutalisk
 {
 
+class TextureStreamer;
+struct TextureJob;
 
 // What every scene draws with: the scene shader, its samplers and stand-ins for missing textures and vertex colours.
 class SceneGraphics
@@ -52,6 +54,7 @@ struct RenderContext
   vulkan::FrameLoop*    frames;
   vulkan::FrameArena*   arena;
   SceneGraphics*      graphics;
+  TextureStreamer*    textures;
   // the commands of the frame being recorded, inside its rendering
   VkCommandBuffer     commands;
   VkExtent2D        targetSize;
@@ -95,13 +98,18 @@ struct RenderableTexture
 
 struct VulkanRenderableScene : public RenderableScene
 {
-  VulkanRenderableScene(mutalisk::data::scene const& blueprint) : RenderableScene(blueprint) {}
+  VulkanRenderableScene(mutalisk::data::scene const& blueprint) : RenderableScene(blueprint), mTexturesLoaded(false) {}
 
   struct NativeSharedResources {
+    // empty until the TextureStreamer makes them
     std::vector<std::unique_ptr<vulkan::Texture> > textures;
   };
 
   NativeSharedResources  mNativeResources;
+  // the files of the textures, and their reading while it goes on (TextureStreamer)
+  std::vector<std::string> mTexturePaths;
+  std::shared_ptr<TextureJob> mTextureJob;
+  bool                   mTexturesLoaded;
 };
 
 std::auto_ptr<VulkanRenderableScene> prepare(RenderContext& rc, mutalisk::data::scene const& data);

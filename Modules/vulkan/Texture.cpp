@@ -52,15 +52,25 @@ Texture::~Texture()
   vkFreeMemory(mDevice, mMemory, 0);
 }
 
-Texture* Texture::load(Device const& device, FrameLoop& frames, std::string const& path, Mipmaps mipmaps)
+Image readImage(std::string const& path)
 {
   int width = 0;
   int height = 0;
   int channels = 0;
-  StbImage const image(stbi_load(path.c_str(), &width, &height, &channels, 4));
-  if(!image.pixels)
+  StbImage const decoded(stbi_load(path.c_str(), &width, &height, &channels, 4));
+  if(!decoded.pixels)
     throw std::runtime_error("cannot read the image " + path + ": " + stbi_failure_reason());
-  return new Texture(device, frames, static_cast<uint32_t>(width), static_cast<uint32_t>(height), image.pixels, mipmaps);
+  Image image;
+  image.width = static_cast<uint32_t>(width);
+  image.height = static_cast<uint32_t>(height);
+  image.pixels.assign(decoded.pixels, decoded.pixels + size_t(width) * height * 4);
+  return image;
+}
+
+Texture* Texture::load(Device const& device, FrameLoop& frames, std::string const& path, Mipmaps mipmaps)
+{
+  Image const image = readImage(path);
+  return new Texture(device, frames, image.width, image.height, &image.pixels[0], mipmaps);
 }
 
 void Texture::createImage(Device const& device)

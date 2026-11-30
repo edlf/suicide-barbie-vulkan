@@ -383,7 +383,6 @@ unsigned CTransformArrayAnimator::createFromClip(
   timeController().set_length( clip.clip_length() );
   timeController().set_mode( create_looping_animators ? time_controller<>::time_loop : time_controller<>::time_constant );
 
-//  CTransformAnimator::eTimeType timeType = create_looping_animators ? CTransformAnimator::tLOOP : CTransformAnimator::tCONSTANT;
   CTransformAnimator::eTimeType timeType = CTransformAnimator::tCONSTANT;
 
   switch( creationPolicy )

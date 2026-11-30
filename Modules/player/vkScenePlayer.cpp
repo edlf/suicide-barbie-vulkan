@@ -1,5 +1,6 @@
 #include "vkScenePlayer.h"
 #include "vkBillboardCloud.h"
+#include "vkTextureStreamer.h"
 
 #include <Modules/effects/all.h>
 #include <Modules/effects/BaseEffect.h>
@@ -242,17 +243,6 @@ namespace
     bindVertices(rc, mesh, layout);
     vkCmdDrawIndexed(rc.commands, range.count, 1, range.first, 0, 0);
   }
-
-  std::unique_ptr<vulkan::Texture> loadTexture(RenderContext& rc, std::string const& fileName)
-  {
-    try {
-      return std::unique_ptr<vulkan::Texture>(vulkan::Texture::load(*rc.device, *rc.frames, getResourcePath() + fileName,
-        vulkan::Texture::WithMipmaps));
-    } catch(std::exception const& error) {
-      fprintf(stderr, "%s\n", error.what());   // drawn untextured
-      return std::unique_ptr<vulkan::Texture>();
-    }
-  }
 } // namespace
 
 ////////////////////////////////////////////////
@@ -276,7 +266,7 @@ SceneGraphics::~SceneGraphics()
 }
 
 RenderContext::RenderContext()
-: device(0), frames(0), arena(0), graphics(0), commands(VK_NULL_HANDLE), viewMatrix(Mat44_identity()), projMatrix(Mat44_identity()),
+: device(0), frames(0), arena(0), graphics(0), textures(0), commands(VK_NULL_HANDLE), viewMatrix(Mat44_identity()), projMatrix(Mat44_identity()),
   viewProjMatrix(Mat44_identity()), znear(1.0f), zfar(50.0f), cameraReflection(0)
 {
   targetSize.width = targetSize.height = 0;
@@ -326,9 +316,11 @@ std::auto_ptr<VulkanRenderableScene> prepare(RenderContext& rc, mutalisk::data::
     scene->mResources.meshes[q].blueprint = loadResource<mutalisk::data::mesh>(data.meshIds[q]);
     scene->mResources.meshes[q].renderable = prepare(rc, *scene->mResources.meshes[q].blueprint);
   }
+  // the textures are made later, by the TextureStreamer
   scene->mNativeResources.textures.resize(data.textureIds.size());
   for(size_t q = 0; q < data.textureIds.size(); ++q)
-    scene->mNativeResources.textures[q] = loadTexture(rc, data.textureIds[q]);
+    scene->mTexturePaths.push_back(getResourcePath() + data.textureIds[q]);
+  scene->mTexturesLoaded = scene->mTexturePaths.empty();
 
   scene->mResources.animCharSet = loadResource<mutant::anim_character_set>(data.animCharId);
   scene->setClip(data.defaultClipIndex);
@@ -418,6 +410,7 @@ typedef RenderContext      RenderContextT;
 void render(RenderContext& rc, VulkanRenderableScene const& scene, int maxActors)
 {
   (void) maxActors;
+  rc.textures->makeReady(const_cast<VulkanRenderableScene&>(scene));
   bool const animated = scene.mBlueprint.defaultClipIndex != ~0U;
   Vec3 cameraPos;
   Vec3_setXYZ(&cameraPos, 0.0f, 0.0f, 0.0f);

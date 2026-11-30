@@ -3,6 +3,7 @@
 #include "Timeline.h"
 #include "ScenePlayer.h"
 #include "vkScenePlayer.h"
+#include "vkTextureStreamer.h"
 
 #include <algorithm>
 
@@ -31,12 +32,19 @@ namespace
   void onDrawDefault(RenderableSceneT const&) {}
 }
 
-void BaseDemoPlayer::platformSetup(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::FrameArena& arena, SceneGraphics& graphics)
+void BaseDemoPlayer::platformSetup(vulkan::Device const& device, vulkan::FrameLoop& frames, vulkan::FrameArena& arena, SceneGraphics& graphics,
+  TextureStreamer& textures)
 {
   renderContext.device = &device;
   renderContext.frames = &frames;
   renderContext.arena = &arena;
   renderContext.graphics = &graphics;
+  renderContext.textures = &textures;
+}
+
+void BaseDemoPlayer::setTextureStreaming(bool streaming)
+{
+  mTextureStreaming = streaming;
 }
 
 void BaseDemoPlayer::beginFrame(VkCommandBuffer commands, VkExtent2D targetSize)
@@ -58,9 +66,50 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.startTime = -1.0f;
   scene.znear = 1.0f;
   scene.zfar = 50.0f;
+  if(!mTextureStreaming)
+    renderContext.textures->makeReady(*scene.renderable);
   if(std::find(mLoadedScenes.begin(), mLoadedScenes.end(), &scene) == mLoadedScenes.end())
     mLoadedScenes.push_back(&scene);
   return scene;
+}
+
+void BaseDemoPlayer::loadTextures(Scene& scene)
+{
+  if(!mTextureStreaming || !scene.renderable)
+    return;
+  if(mPhase == ClockPhase)
+    scene.texturesWanted = true;
+  else
+    renderContext.textures->request(*scene.renderable);
+}
+
+void BaseDemoPlayer::unloadTextures(Scene& scene)
+{
+  if(!mTextureStreaming || !scene.renderable)
+    return;
+  if(mPhase == ClockPhase)
+    scene.texturesWanted = false;
+  else
+    renderContext.textures->release(*scene.renderable);
+}
+
+void BaseDemoPlayer::startTexturePlan()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    mLoadedScenes[q]->texturesWanted = false;
+}
+
+// the releasing first, so that the memory is free for the loading
+void BaseDemoPlayer::applyTexturePlan()
+{
+  if(!mTextureStreaming)
+    return;
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    if(!mLoadedScenes[q]->texturesWanted && mLoadedScenes[q]->renderable)
+      renderContext.textures->release(*mLoadedScenes[q]->renderable);
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    if(mLoadedScenes[q]->texturesWanted && mLoadedScenes[q]->renderable)
+      renderContext.textures->request(*mLoadedScenes[q]->renderable);
 }
 
 void BaseDemoPlayer::restart(Scene const& scene)

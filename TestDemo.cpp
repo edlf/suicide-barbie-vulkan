@@ -15,23 +15,32 @@ namespace
 }
 
 // Plays the script from the start up to the time, only starting the scenes' clocks, so that every scene
-// continues as if the demo had played up to there.
+// continues as if the demo had played up to there. The load points are played the same way, so that the
+// textures are those of playing up to the time.
 void TestDemo::jumpTo(float t)
 {
   restartAllScenes();
-  for(size_t q = 0; q < mSceneItems.size() && mSceneItems[q].startFrame <= mutalisk::timeToFrame(t); ++q)
-  {
-    setTime(static_cast<float>(mSceneItems[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
-    setPhase(ClockPhase);
-    (this->*mSceneItems[q].func)();
-  }
+  setPhase(ClockPhase);
+  replayUpTo(mSceneItems, t);
+  startTexturePlan();
+  replayUpTo(mLoadItems, t);
+  applyTexturePlan();
   timeline.jump(*this, mutalisk::timeToFrame(t));
   setTime(t);
 }
 
+void TestDemo::replayUpTo(std::vector<Item> const& items, float t)
+{
+  for(size_t q = 0; q < items.size() && items[q].startFrame <= mutalisk::timeToFrame(t); ++q)
+  {
+    setTime(static_cast<float>(items[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
+    (this->*items[q].func)();
+  }
+}
+
 void TestDemo::updateFrame(float t)
 {
-  setTime(t + timeOffset);
+  setTime(t);
   timeline.gather(*this, frame());
   setPhase(UpdatePhase);
   timeline.run(*this);
@@ -140,8 +149,6 @@ namespace {
 }
 
 void TestDemo::onStart() {
-  timeOffset = 0;
-
   // the scenes of the demo and when they start; the names are shown by the debug overlay
 #define SCENE(seconds, hundredths, function) { Item(seconds, ms(hundredths), S_FUNC(function)), #function }
   ScriptEntry const entries[] = {
@@ -203,42 +210,28 @@ void TestDemo::onStart() {
   };
   timeline.addScript(items);}
 
-  bool doShowText = true;
-  bool doShowGun = true;
-  bool doShowExplode = true;
-  bool doShowWindow = true;
-
-
-  if(timeOffset >= 242)
-  {
-    goto __skipUntilWindow;
-  }
-  if(timeOffset >= 208)
-  {
-    doShowWindow = false;
-    goto __skipUntilExpode;
-  }
-  if(timeOffset >= 184)
-  {
-    doShowExplode = false;
-    doShowWindow = false;
-    goto __skipUntilGun;
-  }
-  if(timeOffset >= 93)
-  {
-    doShowGun = false;
-    doShowExplode = false;
-    doShowWindow = false;
-    goto __skipUntilText;
-  }
-  if(timeOffset >= 63)
-  {
-    doShowText = false;
-    doShowGun = false;
-    doShowExplode = false;
-    doShowWindow = false;
-    goto __skipUntilPhone;
-  }
+  // The load points of the PSP release, which had too little memory for all the textures at once: each loads the
+  // textures of the scenes to come and frees those of the scenes past. Without texture streaming they do nothing.
+  {Item items[] = {
+    Item(0,     ms(00),    S_FUNC(loadStart),     Item::Once),
+    Item(0,     ms(00),    S_FUNC(loadFlower),    Item::Once),
+    Item(23,    ms(15),    S_FUNC(loadSpiral),    Item::Once),
+    Item(40,    ms(71),    S_FUNC(loadTextScene), Item::Once),
+    Item(44,    ms(00),    S_FUNC(loadPhoneA),    Item::Once),
+    Item(55.5,  ms(00),    S_FUNC(loadPhoneB),    Item::Once),
+    Item(69,    ms(64),    S_FUNC(loadText),      Item::Once),
+    Item(85,    ms(18),    S_FUNC(loadDreamPre),  Item::Once),
+    Item(92,    ms(18),    S_FUNC(loadDreamA),    Item::Once),
+    Item(123,   ms(90),    S_FUNC(loadDreamB),    Item::Once),
+    Item(154.5, ms(13),    S_FUNC(loadWeaponA),   Item::Once),
+    Item(184,   ms(34),    S_FUNC(loadWeaponB),   Item::Once),
+    Item(226,   ms(00),    S_FUNC(loadWindow),    Item::Once),
+    Item(234,   ms(20),    S_FUNC(loadEndScenes), Item::Once),
+    Item(238,   ms(20),    S_FUNC(loadEnd),       Item::Once),
+    Item()
+  };
+  mLoadItems.assign(items, items + sizeof(items) / sizeof(items[0]) - 1);
+  timeline.addScript(items);}
 
   load(scn.walk,    "walk/vulkan/walk.msk");
   load(scn.walkBG,  "walk/vulkan/back.msk");
@@ -250,7 +243,6 @@ void TestDemo::onStart() {
 
   load(scn.spiral,  "Snake/vulkan/snake.msk");
 
-__skipUntilPhone:
   load(scn.phone1,  "telephone_s1/vulkan/telephone_s1.msk");
   load(scn.phone2,  "telephone_s2/vulkan/telephone_s2.msk");
   load(scn.phone3,  "telephone_s3/vulkan/telephone_s3.msk");
@@ -263,59 +255,41 @@ __skipUntilPhone:
   phone2MirrorActorId = findActor(scn.phone2, "mirror");
   phone2ReflectorActorId = findActor(scn.phone2, "dfs");
 
-__skipUntilText:
-  if(doShowText)
-  {
-    load(scn.textWalk,  "text/vulkan/text.msk");
-    mutalisk::prepareChars(renderContext, *scn.textWalk.renderable);
+  load(scn.textWalk,  "text/vulkan/text.msk");
+  mutalisk::prepareChars(renderContext, *scn.textWalk.renderable);
 
-    load(scn.textBG,  "text/vulkan/back.msk");
-    load(scn.text,    "text/vulkan/undertext.msk");
-    load(scn.jealousy,  "jealousy/vulkan/jealousy.msk");
+  load(scn.textBG,  "text/vulkan/back.msk");
+  load(scn.text,    "text/vulkan/undertext.msk");
+  load(scn.jealousy,  "jealousy/vulkan/jealousy.msk");
 
-    load(scn.beer1,    "beer/beer1/vulkan/beer1.msk");
-    load(scn.beer2,    "beer/beer2/vulkan/beer2.msk");
+  load(scn.beer1,    "beer/beer1/vulkan/beer1.msk");
+  load(scn.beer2,    "beer/beer2/vulkan/beer2.msk");
 
-    load(scn.garlic1,  "garlic/garlic1/vulkan/garlic1.msk");
-    load(scn.garlic2,  "garlic/garlic2/vulkan/garlic2.msk");
+  load(scn.garlic1,  "garlic/garlic1/vulkan/garlic1.msk");
+  load(scn.garlic2,  "garlic/garlic2/vulkan/garlic2.msk");
 
-    load(scn.mix1,    "mix/mix1/vulkan/mix1.msk");
-    load(scn.mix2,    "mix/mix2/vulkan/mix2.msk");
-    load(scn.mix3,    "mix/mix3/vulkan/mix3.msk");
-  }
+  load(scn.mix1,    "mix/mix1/vulkan/mix1.msk");
+  load(scn.mix2,    "mix/mix2/vulkan/mix2.msk");
+  load(scn.mix3,    "mix/mix3/vulkan/mix3.msk");
 
-__skipUntilGun:
-  if(doShowGun)
-  {
-    load(scn.reload,  "reload/vulkan/reload.msk");
-    load(scn.m16,    "weapon3/vulkan/weapon3.msk");
-    load(scn.gun,    "weapon2/vulkan/gun.msk");
-  }
+  load(scn.reload,  "reload/vulkan/reload.msk");
+  load(scn.m16,    "weapon3/vulkan/weapon3.msk");
+  load(scn.gun,    "weapon2/vulkan/gun.msk");
 
-__skipUntilExpode:
-  if(doShowExplode)
-  {
-    load(scn.bullet1,  "bull1/vulkan/bull1.msk");
-    load(scn.bullet2,  "bull2/vulkan/bull2.msk");
-    load(scn.expGirl1BG,"back_01/vulkan/back_01.msk");
-    load(scn.expGirl2BG,"back_02/vulkan/back_02.msk");
-    load(scn.expGirl1,  "exgirl1/vulkan/exgirl1.msk");
-    load(scn.expGirl2,  "exgirl2/vulkan/exgirl2.msk");
-  }
+  load(scn.bullet1,  "bull1/vulkan/bull1.msk");
+  load(scn.bullet2,  "bull2/vulkan/bull2.msk");
+  load(scn.expGirl1BG,"back_01/vulkan/back_01.msk");
+  load(scn.expGirl2BG,"back_02/vulkan/back_02.msk");
+  load(scn.expGirl1,  "exgirl1/vulkan/exgirl1.msk");
+  load(scn.expGirl2,  "exgirl2/vulkan/exgirl2.msk");
 
-__skipUntilWindow:
-  if(doShowWindow)
-  {
-    load(scn.windowBarbie, "suicidebarbie1/vulkan/suicidebarbie1.msk");
-    load(scn.window,  "window/vulkan/window.msk");
-    load(scn.endBack,  "suicidebarbie2/vulkan/suicidebarbie_back2.msk");
-    load(scn.end,    "suicidebarbie2/vulkan/suicidebarbie2.msk");
-  }
+  load(scn.windowBarbie, "suicidebarbie1/vulkan/suicidebarbie1.msk");
+  load(scn.window,  "window/vulkan/window.msk");
+  load(scn.endBack,  "suicidebarbie2/vulkan/suicidebarbie_back2.msk");
+  load(scn.end,    "suicidebarbie2/vulkan/suicidebarbie2.msk");
 
-  if(timeOffset > 0)
-  {
-    timeline.jump(*this, mutalisk::timeToFrame(timeOffset));
-  }
+  // the textures of the start, read while the intro plays
+  jumpTo(0.0f);
 }
 
 namespace {
@@ -358,7 +332,6 @@ namespace {
         }
         actor.materials[w].shaderInput.transparency = 1.0f - ((1.0f - fadeOut) * fadeIn);
       }
-      //actor.active = (scene.mState.sampleAnimation(actor.nodeName, "Fadein", time+1.0f, 1.0f) > 0.0f);
     }
   }
 
@@ -382,14 +355,11 @@ namespace {
       {
         if(hasUVScroll)
         {
-          actor.materials[w].shaderInput.vOffset = (vScale + 1.0f) - v*(vScale + 1.0f);//- v*2.0f;
+          actor.materials[w].shaderInput.vOffset = (vScale + 1.0f) - v*(vScale + 1.0f);
           actor.materials[w].shaderInput.vScale = -vScale;
-          //actor.materials[w].shaderInput.vOffset = 1.0f - v*(vScale + 1.0f);
-          //actor.materials[w].shaderInput.vScale = vScale;
         }
         actor.materials[w].shaderInput.transparency = 1.0f - ((1.0f - fadeOut) * fadeIn);
       }
-      //actor.active = (scene.mState.sampleAnimation(actor.nodeName, "Fadein", time+1.0f, 1.0f) > 0.0f);
     }
   }
   void updateAnimatedProperties3(mutalisk::RenderableSceneT const& scene)
@@ -460,30 +430,22 @@ namespace {
 
 void TestDemo::walk()
 {
-  //  printf("TestDemo::walk\n");
-
   scn.walk.znear = 1;
   scn.walk.zfar = 15;
 
   draw(scn.walkBG);
   clearZ();
   draw(scn.walk);
-
-  //  ppBloom(0.1f, 0, 200, 160, 2);
   ppBloom(0);
 }
 void TestDemo::walk_far()
 {
-  //  printf("TestDemo::walk_far\n");
-
   scn.walk.znear = 3;
   scn.walk.zfar = 8;
 
   draw(scn.walkBG);
   clearZ();
   draw(scn.walk);
-
-  //  ppBloom(0.1f, 0, 200, 160, 2);
   ppBloom(0);
 }
 
@@ -498,15 +460,6 @@ void TestDemo::logo_x_flower()
 {
   gVScale = 3.0f;
   draw(scn.flower);
-  clearZ();
-  draw(scn.logo, updateAnimatedProperties);
-}
-
-void TestDemo::face_on_flower_w_logo()
-{
-  gVScale = 3.0f;
-  draw(scn.flower);
-  draw(scn.face, &mutalisk::renderBalls);
   clearZ();
   draw(scn.logo, updateAnimatedProperties);
 }
@@ -616,7 +569,6 @@ void TestDemo::text()
   draw(scn.text);
   clearZ();
   draw(scn.textWalk, &mutalisk::renderChars);
-  //  ppBloom(0.2f, 114, 200, 160);
   ppBloom(0);
 }
 
@@ -729,13 +681,6 @@ void TestDemo::windowBarbie2()
   ppBloom(0.2f, 114, 200, 160);
 }
 
-void TestDemo::endBarbie0()
-{
-  restart(scn.window);
-  draw(scn.window, 2.5f);
-  ppBloom(0.2f, 114, 200, 160);
-}
-
 void TestDemo::endBarbie1()
 {
   draw(scn.endBack);
@@ -750,89 +695,124 @@ void TestDemo::endBarbie2()
   ppBloom(0.2f, 114, 200, 160);
 }
 
-void TestDemo::loadExploScenes()
+void TestDemo::loadStart()
 {
-  scn.phone1.renderable->mResources.animCharSet.reset();
-  scn.phone2.renderable->mResources.animCharSet.reset();
-  scn.phone3.renderable->mResources.animCharSet.reset();
-  scn.phone4.renderable->mResources.animCharSet.reset();
-  scn.phoneTrans.renderable->mResources.animCharSet.reset();
-  scn.phone1.renderable->mResources.meshes.resize(0);
-  scn.phone2.renderable->mResources.meshes.resize(0);
-  scn.phone3.renderable->mResources.meshes.resize(0);
-  scn.phone4.renderable->mResources.meshes.resize(0);
-  scn.phoneTrans.renderable->mResources.meshes.resize(0);
-
-  scn.textBG.renderable->mResources.animCharSet.reset();
-  scn.text.renderable->mResources.animCharSet.reset();
-  scn.jealousy.renderable->mResources.animCharSet.reset();
-  scn.beer1.renderable->mResources.animCharSet.reset();
-  scn.beer2.renderable->mResources.animCharSet.reset();
-  scn.garlic1.renderable->mResources.animCharSet.reset();
-  scn.garlic2.renderable->mResources.animCharSet.reset();
-
-  scn.textBG.renderable->mResources.meshes.resize(0);
-  scn.text.renderable->mResources.meshes.resize(0);
-  scn.jealousy.renderable->mResources.meshes.resize(0);
-  scn.beer1.renderable->mResources.meshes.resize(0);
-  scn.beer2.renderable->mResources.meshes.resize(0);
-  scn.garlic1.renderable->mResources.meshes.resize(0);
-  scn.garlic2.renderable->mResources.meshes.resize(0);
-
-  load(scn.bullet1,  "bull1/vulkan/bull1.msk");
-  load(scn.bullet2,  "bull2/vulkan/bull2.msk");
-  load(scn.expGirl1BG,"back_01/vulkan/back_01.msk");
-  load(scn.expGirl2BG,"back_02/vulkan/back_02.msk");
-  load(scn.expGirl1,  "exgirl1/vulkan/exgirl1.msk");
-  load(scn.expGirl2,  "exgirl2/vulkan/exgirl2.msk");
+  loadTextures(scn.walk);
+  loadTextures(scn.walkBG);
+  loadTextures(scn.logo);
 }
 
-void TestDemo::loadWindowScenes()
+void TestDemo::loadFlower()
 {
-  scn.mix1.renderable->mResources.animCharSet.reset();
-  scn.mix2.renderable->mResources.animCharSet.reset();
-  scn.mix3.renderable->mResources.animCharSet.reset();
-  scn.reload.renderable->mResources.animCharSet.reset();
-  scn.m16.renderable->mResources.animCharSet.reset();
-  scn.gun.renderable->mResources.animCharSet.reset();
-
-  scn.mix1.renderable->mResources.meshes.resize(0);
-  scn.mix2.renderable->mResources.meshes.resize(0);
-  scn.mix3.renderable->mResources.meshes.resize(0);
-  scn.reload.renderable->mResources.meshes.resize(0);
-  scn.m16.renderable->mResources.meshes.resize(0);
-  scn.gun.renderable->mResources.meshes.resize(0);
-
-  //  scn.bullet1.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl1BG.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl1.renderable->mResources.animCharSet.reset();
-  //  scn.bullet2.renderable->mResources.animCharSet.reset();
-
-  load(scn.windowBarbie, "suicidebarbie1/vulkan/suicidebarbie1.msk");
-  load(scn.window, "window/vulkan/window.msk");
+  loadTextures(scn.flower);
+  loadTextures(scn.face);
 }
 
-void TestDemo::loadEndScenes() {
-  scn.bullet1.renderable->mResources.animCharSet.reset();
-  scn.expGirl1BG.renderable->mResources.animCharSet.reset();
-  scn.expGirl1.renderable->mResources.animCharSet.reset();
-  scn.bullet2.renderable->mResources.animCharSet.reset();
+void TestDemo::loadSpiral()
+{
+  unloadTextures(scn.walk);
+  unloadTextures(scn.walkBG);
+  loadTextures(scn.spiral);
+}
 
-  scn.expGirl1BG.renderable->mResources.meshes.resize(0);
-  scn.expGirl1.renderable->mResources.meshes.resize(0);
-  scn.bullet2.renderable->mResources.meshes.resize(0);
+void TestDemo::loadTextScene()
+{
+  unloadTextures(scn.logo);
+}
 
-  load(scn.endBack,  "suicidebarbie2/vulkan/suicidebarbie_back2.msk");
-  load(scn.end,  "suicidebarbie2/vulkan/suicidebarbie2.msk");
+void TestDemo::loadPhoneA()
+{
+  loadTextures(scn.phone1);
+  loadTextures(scn.phoneTrans);
+}
+
+void TestDemo::loadPhoneB()
+{
+  unloadTextures(scn.flower);
+  unloadTextures(scn.face);
+  loadTextures(scn.phone2);
+  loadTextures(scn.phone3);
+  loadTextures(scn.phone4);
+}
+
+void TestDemo::loadText()
+{
+  unloadTextures(scn.spiral);
+  unloadTextures(scn.phone1);
+  loadTextures(scn.textWalk);
+  loadTextures(scn.textBG);
+  loadTextures(scn.text);
+  loadTextures(scn.jealousy);
+}
+
+void TestDemo::loadDreamPre()
+{
+  unloadTextures(scn.phone2);
+  unloadTextures(scn.phone3);
+  loadTextures(scn.beer1);
+  loadTextures(scn.beer2);
+}
+
+void TestDemo::loadDreamA()
+{
+  unloadTextures(scn.phone4);
+  loadTextures(scn.garlic1);
+  loadTextures(scn.garlic2);
+}
+
+void TestDemo::loadDreamB()
+{
+  unloadTextures(scn.textWalk);
+  unloadTextures(scn.textBG);
+  unloadTextures(scn.text);
+  unloadTextures(scn.jealousy);
+  loadTextures(scn.mix1);
+  loadTextures(scn.mix2);
+  loadTextures(scn.mix3);
+}
+
+void TestDemo::loadWeaponA()
+{
+  unloadTextures(scn.beer1);
+  unloadTextures(scn.beer2);
+  unloadTextures(scn.garlic1);
+  unloadTextures(scn.garlic2);
+  loadTextures(scn.reload);
+  loadTextures(scn.gun);
+  loadTextures(scn.m16);
+}
+
+void TestDemo::loadWeaponB()
+{
+  unloadTextures(scn.mix1);
+  unloadTextures(scn.mix2);
+  unloadTextures(scn.mix3);
+  loadTextures(scn.bullet1);
+  loadTextures(scn.bullet2);
+  loadTextures(scn.expGirl1BG);
+  loadTextures(scn.expGirl2BG);
+  loadTextures(scn.expGirl1);
+  loadTextures(scn.expGirl2);
+}
+
+void TestDemo::loadWindow()
+{
+  unloadTextures(scn.bullet1);
+  unloadTextures(scn.expGirl1BG);
+  unloadTextures(scn.expGirl1);
+  loadTextures(scn.windowBarbie);
+  loadTextures(scn.window);
+}
+
+void TestDemo::loadEndScenes()
+{
+  unloadTextures(scn.bullet2);
 }
 
 void TestDemo::loadEnd()
 {
-  //  scn.expGirl2BG.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl2.renderable->mResources.animCharSet.reset();
-
-  //  scn.expGirl2BG.renderable->mResources.meshes.resize(0);
-  //  scn.expGirl2.renderable->mResources.meshes.resize(0);
+  loadTextures(scn.endBack);
+  loadTextures(scn.end);
 }
 
 void TestDemo::quitDemo() {

@@ -45,7 +45,6 @@ struct CAnimatorAlgos
         break;
 
       if( it->parent != mutant::anim_node::nparent )
-//        *outIt = *inIt * *( outRootIt + it->parent );
         *outIt = *( outRootIt + it->parent ) * *inIt;
       else
         *outIt = *inIt;

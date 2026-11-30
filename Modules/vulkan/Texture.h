@@ -3,10 +3,22 @@
 
 #include "Device.h"
 #include <string>
+#include <vector>
 
 namespace mutalisk { namespace vulkan
 {
   class FrameLoop;
+
+  // RGBA8 pixels read from an image file, row by row from the top
+  struct Image
+  {
+    uint32_t width;
+    uint32_t height;
+    std::vector<unsigned char> pixels;
+  };
+
+  // reads PNG, TGA, BMP and JPEG files; throws std::runtime_error naming the file
+  Image readImage(std::string const& path);
 
   // An RGBA8 image the shaders sample, with a full mipmap chain when asked for.
   class Texture

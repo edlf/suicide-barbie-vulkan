@@ -25,7 +25,6 @@ public:
   virtual ~BaseEffect() {}
 
   struct Input;
-  //Input& allocInput();
   static void clearInput(Input& input);
 
   struct PassInfo;

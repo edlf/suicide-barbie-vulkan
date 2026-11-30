@@ -2,6 +2,8 @@
 //
 // Keys: Space pause, Left/Right seek one second (with Alt a hundredth), Up/Down speed, R restart,
 // F11 or Alt+Enter full screen, F12 the frame time and memory overlay, Esc quit.
+// The scenes' textures are loaded and freed while the demo plays, at the load points of the PSP release;
+// --preload-textures loads them all before the demo starts instead.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -13,6 +15,7 @@
 #include <Modules/player/MusicPlayer.h>
 #include <Modules/player/vkScenePlayer.h>
 #include <Modules/player/vkScreenEffects.h>
+#include <Modules/player/vkTextureStreamer.h>
 #include <Modules/vulkan/Barriers.h>
 #include <Modules/vulkan/Device.h>
 #include <Modules/vulkan/FrameArena.h>
@@ -126,17 +129,19 @@ namespace
   class DemoApp : public debug::Playback
   {
   public:
-    DemoApp()
+    explicit DemoApp(bool streamTextures)
     : mWindow(createWindow()), mDevice(*mWindow), mSwapchain(mDevice, pixelSize(*mWindow)), mFrames(mDevice, mSwapchain),
       mArena(mDevice, FrameArenaBytes), mTarget(mDevice, screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth,
         mutalisk::vulkan::RenderTarget::pickSampleCount(mDevice.physicalDevice(), SceneSamples)),
-      mSceneGraphics(mDevice, mFrames, mTarget.format()), mScreenGraphics(mDevice, mArena, mTarget.format()),
+      mSceneGraphics(mDevice, mFrames, mTarget.format()), mTextures(mDevice, mFrames), mScreenGraphics(mDevice, mArena, mTarget.format()),
       mScreenEffects(mDevice, mScreenGraphics), mIntro(mDevice, mFrames, mScreenGraphics, "intro/"), mClock(mMusic),
       mOverlay(*mWindow, mDevice, mSwapchain, *this), mRunning(true)
     {
-      SDL_Log("Vulkan device: %s, %dx antialiasing", mDevice.name().c_str(), static_cast<int>(mTarget.format().samples));
+      SDL_Log("Vulkan device: %s, %dx antialiasing, textures %s", mDevice.name().c_str(), static_cast<int>(mTarget.format().samples),
+        streamTextures ? "streamed" : "preloaded");
       loadMusic();
-      mDemo.platformSetup(mDevice, mFrames, mArena, mSceneGraphics);
+      mDemo.platformSetup(mDevice, mFrames, mArena, mSceneGraphics, mTextures);
+      mDemo.setTextureStreaming(streamTextures);
       mDemo.start();
     }
 
@@ -290,6 +295,7 @@ namespace
       VkExtent2D const windowSize = pixelSize(*mWindow);
       if(windowSize.width == 0 || windowSize.height == 0 || !mFrames.begin(windowSize))
         return;
+      mTextures.update();
       mArena.beginFrame(mFrames.frameSlot());
       VkRect2D const area = mutalisk::vulkan::letterbox(mFrames.windowExtent(), ScreenWidth, ScreenHeight);
       fitTargetToWindow(area);
@@ -384,6 +390,7 @@ namespace
     mutalisk::vulkan::FrameArena mArena;
     mutalisk::vulkan::RenderTarget mTarget;
     mutalisk::SceneGraphics mSceneGraphics;
+    mutalisk::TextureStreamer mTextures;
     mutalisk::ScreenGraphics mScreenGraphics;
     mutalisk::ScreenEffects mScreenEffects;
     Intro mIntro;
@@ -408,12 +415,20 @@ static void reportLeaksAtExit()
 static void reportLeaksAtExit() {}
 #endif
 
-int main(int, char*[])
+static bool hasOption(int argc, char* argv[], char const* option)
+{
+  for(int q = 1; q < argc; ++q)
+    if(SDL_strcmp(argv[q], option) == 0)
+      return true;
+  return false;
+}
+
+int main(int argc, char* argv[])
 {
   reportLeaksAtExit();
   try
   {
-    DemoApp app;
+    DemoApp app(!hasOption(argc, argv, "--preload-textures"));
     app.run();
   }
   catch(std::exception const& error)
