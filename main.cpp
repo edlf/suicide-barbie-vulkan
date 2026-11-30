@@ -199,10 +199,13 @@ namespace
         mRunning = false;
     }
 
+    // the release packs only the Ogg Vorbis file; a working copy may still have the WAV
     void loadMusic()
     {
+      char const* const oggPath = "music/suicidebarbie.ogg";
+      char const* const wavPath = "music/suicidebarbie.wav";
       try {
-        mMusic.load("music/suicidebarbie.wav");
+        mMusic.load(SDL_GetPathInfo(oggPath, 0) ? oggPath : wavPath);
       } catch(std::exception const& error) {
         SDL_Log("%s", error.what());   // the demo still runs, silently
       }

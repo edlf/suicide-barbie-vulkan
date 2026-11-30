@@ -36,6 +36,10 @@ FetchContent_MakeAvailable(SDL3 stb imgui)
 
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${stb_SOURCE_DIR})
+# the Ogg Vorbis decoder for the music
+add_library(stb_vorbis STATIC ${stb_SOURCE_DIR}/stb_vorbis.c)
+target_compile_options(stb_vorbis PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/W0,-w>)
+target_link_libraries(stb_vorbis PUBLIC stb)
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 
@@ -107,7 +111,7 @@ file(GLOB MUTALISK_PLAYER_SOURCES Modules/player/*.cpp)
 file(GLOB DEBUG_OVERLAY_SOURCES Modules/debug/*.cpp)
 add_executable(SuicideBarbie main.cpp TestDemo.cpp Intro.cpp Blinky.cpp ${MUTALISK_PLAYER_SOURCES} ${MUTALISK_VULKAN_SOURCES}
   ${DEBUG_OVERLAY_SOURCES})
-target_link_libraries(SuicideBarbie PRIVATE mutalisk_effects SDL3::SDL3 Vulkan::Vulkan stb imgui)
+target_link_libraries(SuicideBarbie PRIVATE mutalisk_effects SDL3::SDL3 Vulkan::Vulkan stb stb_vorbis imgui)
 add_dependencies(SuicideBarbie shaders)
 add_custom_command(TARGET SuicideBarbie POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/shaders $<TARGET_FILE_DIR:SuicideBarbie>/shaders)
@@ -120,14 +124,14 @@ set_target_properties(SuicideBarbie PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY ${C
 add_subdirectory(Tools)
 
 # The package (dist.ps1): the demo, its shaders and the data it loads share one folder, so it runs from there.
-# Of BarbieData only the exported scenes, the intro images and animation and the music are needed.
+# Of BarbieData only the exported scenes, the intro images and animation and the music are needed; the music goes in as Ogg only.
 install(TARGETS SuicideBarbie RUNTIME DESTINATION .)
 install(DIRECTORY ${CMAKE_BINARY_DIR}/shaders/ DESTINATION shaders FILES_MATCHING PATTERN "*.spv")
 install(DIRECTORY BarbieData/ DESTINATION .
   FILES_MATCHING
     REGEX "/vulkan/[^/]+$"
     REGEX "/intro/[^/]+\\.(tga|bin)$"
-    REGEX "/music/[^/]+\\.wav$"
+    REGEX "/music/[^/]+\\.ogg$"
   REGEX "/intro/logo$" EXCLUDE)
 
 set(CPACK_PACKAGE_NAME SuicideBarbie)

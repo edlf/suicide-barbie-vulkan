@@ -3,18 +3,19 @@
 
 #include <SDL3/SDL_audio.h>
 #include <string>
+#include <vector>
 
 namespace mutalisk
 {
 
-// Plays a WAV file from any position and reports how far it got. Needs SDL's audio subsystem.
+// Plays an Ogg Vorbis or WAV file from any position and reports how far it got. Needs SDL's audio subsystem.
 class MusicPlayer
 {
 public:
   MusicPlayer();
   ~MusicPlayer();
 
-  // throws std::runtime_error when the file cannot be played
+  // the format is told by the extension, .ogg or anything else for WAV; throws std::runtime_error when the file cannot be played
   void load(std::string const& path);
 
   void play(double fromSeconds);
@@ -27,10 +28,12 @@ private:
   MusicPlayer(MusicPlayer const&);
   MusicPlayer& operator= (MusicPlayer const&);
 
+  void decodeOgg(std::string const& path);
+  void decodeWav(std::string const& path);
   unsigned bytesPerSecond() const;
+  Uint32 sampleBytes() const;
 
-  Uint8* mSamples;
-  Uint32 mSampleBytes;
+  std::vector<Uint8> mSamples;
   SDL_AudioSpec mFormat;
   SDL_AudioStream* mStream;
   Uint32 mStartByte;

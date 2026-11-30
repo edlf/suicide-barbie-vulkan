@@ -28,7 +28,7 @@ cmake --build build/cmake --config Release
 
 #### Packaging
 `powershell -ExecutionPolicy Bypass -File dist.ps1` builds the demo in Release and packs it into `build\package\SuicideBarbie-Windows.zip`:
-the executable, its shaders, and of `BarbieData` only what the demo loads (the `vulkan` export folders, the intro and the music).
+the executable, its shaders, and of `BarbieData` only what the demo loads (the `vulkan` export folders, the intro and the music, as Ogg Vorbis only; the demo plays `music/suicidebarbie.ogg`, or the WAV when there is no Ogg file).
 Everything shares one folder, so the demo starts by opening `SuicideBarbie.exe`. The install rules at the end of `CMakeLists.txt`
 decide what goes in; on Linux CPack makes a `.tar.gz` from the same rules.
 
