@@ -21,6 +21,8 @@ Windows is the platform it is built and tested on; Linux support is in progress.
 cmake -S . -B build/cmake -G "Visual Studio 17 2022" -A x64
 cmake --build build/cmake --config Release
 ```
+or `powershell -ExecutionPolicy Bypass -File build.ps1` (`-Configuration Debug` for another configuration, `-Package` to also write
+`build\package\SuicideBarbie-Windows.zip`), which finds CMake on the PATH or in Visual Studio 2022 and checks for the Vulkan SDK first.
 * The demo is written to `build/cmake/bin/<configuration>/SuicideBarbie.exe`, with its shaders in the `shaders` folder next to it
 * It runs from the `BarbieData` folder: start it there, or from Visual Studio, where the debugger's working directory is already set to it
 * Debug builds open a console and turn on the Vulkan validation layers when they are installed
