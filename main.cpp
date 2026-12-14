@@ -4,6 +4,8 @@
 // F11 or Alt+Enter full screen, F12 the frame time and memory overlay, Esc quit.
 // The scenes' textures are loaded and freed while the demo plays, at the load points of the PSP release;
 // --preload-textures loads them all before the demo starts instead.
+// --record video.mp4 renders the demo without the intro at 60 frames a second into a video, encoded by ffmpeg, which must be
+// on the PATH; --record-size 3840x2176 sets its size, by default 1920x1088. The textures are preloaded while recording.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -12,6 +14,7 @@
 #include "Intro.h"
 #include "TestDemo.h"
 #include <Modules/debug/Overlay.h>
+#include <Modules/player/DemoRecorder.h>
 #include <Modules/player/MusicPlayer.h>
 #include <Modules/player/vkScenePlayer.h>
 #include <Modules/player/vkScreenEffects.h>
@@ -28,6 +31,7 @@
 #include <memory>
 #include <stdexcept>
 #include <stdio.h>
+#include <string>
 
 namespace
 {
@@ -38,6 +42,21 @@ int const WindowScale = 3;
 VkDeviceSize const FrameArenaBytes = 64 * 1024 * 1024;
   // the antialiasing of the scenes, lowered to what the GPU supports
 VkSampleCountFlagBits const SceneSamples = VK_SAMPLE_COUNT_4_BIT;
+unsigned const RecordingFramesPerSecond = 60;
+VkExtent2D const DefaultRecordingSize = {ScreenWidth * 4, ScreenHeight * 4};
+
+struct DemoOptions
+{
+    bool streamTextures;
+    // empty when the demo is played, not recorded
+    std::string recordingPath;
+    VkExtent2D recordingSize;
+
+    bool recording() const
+    {
+        return !recordingPath.empty();
+    }
+};
 
   // While the music plays at normal speed it is the clock of the demo, so both stay in step.
 class DemoClock
@@ -164,21 +183,25 @@ VkExtent2D pixelSize(SDL_Window &window)
 class DemoApp : public debug::Playback
 {
   public:
-    explicit DemoApp(bool streamTextures)
+    explicit DemoApp(DemoOptions const &options)
         : mWindow(createWindow()), mDevice(*mWindow), mSwapchain(mDevice, pixelSize(*mWindow)), mFrames(mDevice, mSwapchain), mArena(mDevice, FrameArenaBytes),
-          mTarget(mDevice, screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth,
+          mTarget(mDevice, options.recording() ? options.recordingSize : screenArea().extent, mutalisk::vulkan::RenderTarget::WithDepth,
                   mutalisk::vulkan::RenderTarget::pickSampleCount(mDevice.physicalDevice(), SceneSamples)),
           mSceneGraphics(mDevice, mFrames, mTarget.format()), mTextures(mDevice, mFrames), mScreenGraphics(mDevice, mArena, mTarget.format()),
           mScreenEffects(mDevice, mScreenGraphics), mIntro(mDevice, mFrames, mScreenGraphics, "intro/"), mClock(mMusic),
-          mOverlay(*mWindow, mDevice, mSwapchain, *this), mRunning(true)
+          mOverlay(*mWindow, mDevice, mSwapchain, *this), mRecorder(), mRunning(true)
     {
         SDL_Log("Vulkan device: %s, %dx antialiasing, textures %s",
                 mDevice.name().c_str(),
                 static_cast<int>(mTarget.format().samples),
-                streamTextures ? "streamed" : "preloaded");
+                options.streamTextures ? "streamed" : "preloaded");
         loadMusic();
+        if (options.recording())
+        {
+            startRecording(options);
+        }
         mDemo.platformSetup(mDevice, mFrames, mArena, mSceneGraphics, mTextures);
-        mDemo.setTextureStreaming(streamTextures);
+        mDemo.setTextureStreaming(options.streamTextures);
         mDemo.start();
     }
 
@@ -206,6 +229,10 @@ class DemoApp : public debug::Playback
                 mIntro.advance(static_cast<float>(elapsed < MaxIntroStep ? elapsed : MaxIntroStep));
             }
             renderFrame();
+        }
+        if (mRecorder)
+        {
+            mRecorder->finish();
         }
     }
 
@@ -260,7 +287,14 @@ class DemoApp : public debug::Playback
 
     void advanceDemo(double elapsed)
     {
-        mClock.advance(elapsed);
+        if (mRecorder)
+        {
+            mClock.seekTo(mRecorder->time());
+        }
+        else
+        {
+            mClock.advance(elapsed);
+        }
         showTimeInTitle();
         mDemo.updateFrame(static_cast<float>(mClock.time()));
         if (mDemo.hasEnded())
@@ -270,18 +304,38 @@ class DemoApp : public debug::Playback
     }
 
     // the release packs only the Ogg Vorbis file; a working copy may still have the WAV
-    void loadMusic()
+    static std::string musicPath()
     {
         char const *const oggPath = "music/suicidebarbie.ogg";
         char const *const wavPath = "music/suicidebarbie.wav";
+        return SDL_GetPathInfo(oggPath, 0) ? oggPath : wavPath;
+    }
+
+    void loadMusic()
+    {
         try
         {
-            mMusic.load(SDL_GetPathInfo(oggPath, 0) ? oggPath : wavPath);
+            mMusic.load(musicPath());
         }
         catch (std::exception const &error)
         {
             SDL_Log("%s", error.what());   // the demo still runs, silently
         }
+    }
+
+    // the demo clock follows the recorder instead of the music, which is added to the video as it is
+    void startRecording(DemoOptions const &options)
+    {
+        mutalisk::VideoFormat const format = {options.recordingSize.width, options.recordingSize.height, RecordingFramesPerSecond};
+        mutalisk::VideoFiles files = {options.recordingPath, musicPath()};
+        if (!SDL_GetPathInfo(files.soundtrack.c_str(), 0))
+        {
+            SDL_Log("no music found, the video is silent");
+            files.soundtrack.clear();
+        }
+        mRecorder.reset(new mutalisk::DemoRecorder(mDevice, format, files));
+        mIntro.skip();
+        SDL_Log("recording %ux%u at %u frames a second into %s", format.width, format.height, format.framesPerSecond, files.output.c_str());
     }
 
     // a minimized window has nothing to draw, so it sleeps until something happens instead of spinning
@@ -342,8 +396,13 @@ class DemoApp : public debug::Playback
         }
     }
 
+    // while recording, only Esc works: it stops the recording, keeping what was recorded
     void controlDemo(SDL_Keycode key, bool alt)
     {
+        if (mRecorder && key != SDLK_ESCAPE)
+        {
+            return;
+        }
         double const seekStep = alt ? 0.01 : 1.0;
         switch (key)
         {
@@ -392,9 +451,10 @@ class DemoApp : public debug::Playback
         return mutalisk::vulkan::letterbox(pixelSize(*mWindow), ScreenWidth, ScreenHeight);
     }
 
+    // a recording keeps its own size
     void fitTargetToWindow(VkRect2D const &area)
     {
-        if (area.extent.width == mTarget.extent().width && area.extent.height == mTarget.extent().height)
+        if (mRecorder || area.extent.width == mTarget.extent().width && area.extent.height == mTarget.extent().height)
         {
             return;
         }
@@ -408,6 +468,10 @@ class DemoApp : public debug::Playback
         if (windowSize.width == 0 || windowSize.height == 0 || !mFrames.begin(windowSize))
         {
             return;
+        }
+        if (mRecorder)
+        {
+            mRecorder->encodeFinishedFrame(mFrames.frameSlot());
         }
         mTextures.update();
         mArena.beginFrame(mFrames.frameSlot());
@@ -447,6 +511,10 @@ class DemoApp : public debug::Playback
 
         mScreenEffects.bloom(commands, mTarget, mDemo.ppSettings());
         mutalisk::vulkan::presentToWindow(commands, mTarget, mFrames.windowImage(), area);
+        if (mRecorder)
+        {
+            mRecorder->capture(commands, mTarget, mFrames.frameSlot());
+        }
     }
 
     // the beat synchronised flashes, and the fade at the end
@@ -524,6 +592,7 @@ class DemoApp : public debug::Playback
     DemoClock mClock;
     TestDemo mDemo;
     debug::Overlay mOverlay;
+    std::unique_ptr<mutalisk::DemoRecorder> mRecorder;
     bool mRunning;
 };
 
@@ -543,16 +612,55 @@ static void reportLeaksAtExit()
 }
 #endif
 
-static bool hasOption(int argc, char *argv[], char const *option)
+static int findOption(int argc, char *argv[], char const *option)
 {
     for (int q = 1; q < argc; ++q)
     {
         if (SDL_strcmp(argv[q], option) == 0)
         {
-            return true;
+            return q;
         }
     }
-    return false;
+    return 0;
+}
+
+// the argument after the option, empty when the option is not given
+static std::string optionValue(int argc, char *argv[], char const *option)
+{
+    int const position = findOption(argc, argv, option);
+    if (position == 0)
+    {
+        return std::string();
+    }
+    if (position + 1 >= argc)
+    {
+        throw std::runtime_error(std::string(option) + " needs a value");
+    }
+    return argv[position + 1];
+}
+
+// WIDTHxHEIGHT, both even as the video encoding needs
+static VkExtent2D parseRecordingSize(std::string const &size)
+{
+    unsigned width = 0;
+    unsigned height = 0;
+    char end = 0;
+    if (SDL_sscanf(size.c_str(), "%ux%u%c", &width, &height, &end) != 2 || width == 0 || height == 0 || width % 2 != 0 || height % 2 != 0)
+    {
+        throw std::runtime_error("--record-size takes an even width and height such as 3840x2176, not " + size);
+    }
+    VkExtent2D const extent = {width, height};
+    return extent;
+}
+
+static DemoOptions readOptions(int argc, char *argv[])
+{
+    DemoOptions options;
+    options.recordingPath = optionValue(argc, argv, "--record");
+    std::string const size = optionValue(argc, argv, "--record-size");
+    options.recordingSize = size.empty() ? DefaultRecordingSize : parseRecordingSize(size);
+    options.streamTextures = findOption(argc, argv, "--preload-textures") == 0 && !options.recording();
+    return options;
 }
 
 int main(int argc, char *argv[])
@@ -560,7 +668,7 @@ int main(int argc, char *argv[])
     reportLeaksAtExit();
     try
     {
-        DemoApp app(!hasOption(argc, argv, "--preload-textures"));
+        DemoApp app(readOptions(argc, argv));
         app.run();
     }
     catch (std::exception const &error)

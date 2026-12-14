@@ -60,6 +60,14 @@ load points up to the new time are played again, so the textures are those of pl
 textures are on the GPU at once, against 148 MB for all of them. `SuicideBarbie --preload-textures` loads every texture
 before the demo starts instead.
 
+#### Recording a video
+`SuicideBarbie --record suicidebarbie.mp4` renders the demo, without the intro, into an H.264 video at 60 frames a second
+with the music as its soundtrack. It needs `ffmpeg` on the PATH. The demo advances by exactly one video frame per drawn
+frame, so the video is smooth however slow the GPU is. The frames come from the off-screen render target, so the video
+can be larger than the display: `--record-size 3840x2176` sets its size (even numbers, by default 1920x1088, 4 times
+the PSP's 480x272). Keep the PSP's aspect ratio, which the scenes were framed for. While recording, the window shows a scaled
+preview, every texture is loaded before the demo starts, and Esc stops the recording and keeps what was recorded.
+
 
 #### Exporting the assets
 The exported data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.
