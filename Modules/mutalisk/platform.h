@@ -4,20 +4,22 @@
 #include "cfg.h"
 #include "gpuMesh.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
 {
-  typedef gpu_mesh mesh;
+namespace data
+{
+typedef gpu_mesh mesh;
 
   // textures are read straight from their image files, there is no blueprint data to load
-  struct texture
-  {
-  };
+struct texture
+{
+};
 
-  template <typename In> In& operator>> (In& i, texture& data)
-  {
-    (void) data;
+template <typename In> In &operator>>(In &i, texture &data)
+{
+    (void)data;
     return i;
-  }
+}
 
 } // namespace data
 } // namespace mutalisk

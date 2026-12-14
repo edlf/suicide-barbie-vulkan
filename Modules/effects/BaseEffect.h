@@ -5,100 +5,108 @@
 #include "platform.h"
 #include <Modules/mutalisk/scene.h>
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
 struct IVertexTransformer;
 struct BaseEffect
 {
-  enum nMatrix {
-    WorldMatrix,
-    ViewMatrix,
-    ProjMatrix,
-    ViewProjMatrix,
-    WorldViewProjMatrix,
-    InvWorldMatrix,
-    TextureProjMatrix,
-    MaxCount_nMatrix
-  };
-
-public:
-  virtual ~BaseEffect() {}
-
-  struct Input;
-  static void clearInput(Input& input);
-
-  struct PassInfo;
-  virtual void begin() = 0;
-  virtual unsigned passCount(Input const& i) = 0;
-  virtual PassInfo const& passInfo(Input const& i, unsigned passIndex) = 0;
-  virtual void pass(Input const& i, unsigned passIndex) = 0;
-  virtual void end() = 0;
-
-  virtual void captureState() = 0;
-
-public:
-  struct PassInfo
-  {
-    enum nPassType {
-      GenericPass,
-      LightPass,
-      SurfacePass,
-      AssemblyPass
+    enum nMatrix
+    {
+        WorldMatrix,
+        ViewMatrix,
+        ProjMatrix,
+        ViewProjMatrix,
+        WorldViewProjMatrix,
+        InvWorldMatrix,
+        TextureProjMatrix,
+        MaxCount_nMatrix
     };
 
-    IVertexTransformer const*  rigidTransformer;
+  public:
+    virtual ~BaseEffect()
+    {
+    }
+
+    struct Input;
+    static void clearInput(Input &input);
+
+    struct PassInfo;
+    virtual void begin() = 0;
+    virtual unsigned passCount(Input const &i) = 0;
+    virtual PassInfo const &passInfo(Input const &i, unsigned passIndex) = 0;
+    virtual void pass(Input const &i, unsigned passIndex) = 0;
+    virtual void end() = 0;
+
+    virtual void captureState() = 0;
+
+  public:
+    struct PassInfo
+    {
+        enum nPassType
+        {
+            GenericPass,
+            LightPass,
+            SurfacePass,
+            AssemblyPass
+        };
+
+        IVertexTransformer const *rigidTransformer;
 //    IVertexTransformer const*  skinnedTransformer;
-    nPassType          passType;
+        nPassType passType;
 
-    PassInfo(IVertexTransformer const* v = 0, nPassType  p = GenericPass)
-      : rigidTransformer(v), passType(p) {}
-  };
-
-  struct Input
-  {
-    struct Lights
-    {
-      LightT const*  data;
-      MatrixT const*  matrices;
-      size_t      count;
-    };
-    struct Surface
-    {
-      ColorT      ambient;
-      ColorT      diffuse;
-      ColorT      specular;
-      ColorT      emissive;
-
-      TextureT const*  diffuseTexture;
-      TextureT const*  envmapTexture;
-
-      float      uOffset;
-      float      vOffset;
-      float      uScale;
-      float      vScale;
-      float      transparency;
-
-      VkBlendFactor  srcBlend;
-      VkBlendFactor  dstBlend;
-      bool      repeatU;
-      bool      repeatV;
-
-      VecT      aux0;
-    };
-    struct BufferControl
-    {
-      bool      colorWriteEnable;
-      bool      alphaTestEnable;
-      bool      zWriteEnable;
-      bool      zReadEnable;
-      bool      zEqual;
+        PassInfo(IVertexTransformer const *v = 0, nPassType p = GenericPass) : rigidTransformer(v), passType(p)
+        {
+        }
     };
 
-    Lights lights;
-    Surface const* surface;
-    MatrixT const* matrices;
-    BufferControl const* bufferControl;
-  };
+    struct Input
+    {
+        struct Lights
+        {
+            LightT const *data;
+            MatrixT const *matrices;
+            size_t count;
+        };
+        struct Surface
+        {
+            ColorT ambient;
+            ColorT diffuse;
+            ColorT specular;
+            ColorT emissive;
+
+            TextureT const *diffuseTexture;
+            TextureT const *envmapTexture;
+
+            float uOffset;
+            float vOffset;
+            float uScale;
+            float vScale;
+            float transparency;
+
+            VkBlendFactor srcBlend;
+            VkBlendFactor dstBlend;
+            bool repeatU;
+            bool repeatV;
+
+            VecT aux0;
+        };
+        struct BufferControl
+        {
+            bool colorWriteEnable;
+            bool alphaTestEnable;
+            bool zWriteEnable;
+            bool zReadEnable;
+            bool zEqual;
+        };
+
+        Lights lights;
+        Surface const *surface;
+        MatrixT const *matrices;
+        BufferControl const *bufferControl;
+    };
 };
 
 } // namespace effects

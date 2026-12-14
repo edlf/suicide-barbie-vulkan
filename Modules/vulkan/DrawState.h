@@ -4,13 +4,25 @@
 #include <vulkan/vulkan.h>
 #include <vector>
 
-namespace mutalisk { namespace vulkan
+namespace mutalisk
+{
+namespace vulkan
 {
   // the fixed function state a draw needs, in the terms the effects describe it in
-  struct DrawState
-  {
-    enum Cull { CullNone, CullClockwise, CullCounterClockwise };
-    enum Stencil { StencilOff, StencilMark, StencilTestMarked };
+struct DrawState
+{
+    enum Cull
+    {
+        CullNone,
+        CullClockwise,
+        CullCounterClockwise
+    };
+    enum Stencil
+    {
+        StencilOff,
+        StencilMark,
+        StencilTestMarked
+    };
 
     bool blend;
     VkBlendFactor sourceBlend;
@@ -24,27 +36,27 @@ namespace mutalisk { namespace vulkan
     VkPrimitiveTopology topology;
 
     DrawState();
-    bool operator<(DrawState const& other) const;
-  };
+    bool operator<(DrawState const &other) const;
+};
 
-  struct VertexAttribute
-  {
+struct VertexAttribute
+{
     uint32_t location;
     uint32_t binding;
     VkFormat format;
     uint32_t offset;
-  };
+};
 
   // up to two vertex buffers, a binding with stride 0 repeats its first vertex
-  struct VertexLayout
-  {
+struct VertexLayout
+{
     uint32_t strides[2];
     uint32_t bindingCount;
     std::vector<VertexAttribute> attributes;
 
     VertexLayout();
-    bool operator<(VertexLayout const& other) const;
-  };
+    bool operator<(VertexLayout const &other) const;
+};
 
 } // namespace vulkan
 } // namespace mutalisk

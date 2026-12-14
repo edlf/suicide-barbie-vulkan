@@ -4,15 +4,34 @@
 #include <Base/Math/Mat44.hpp>
 #include <stdint.h>
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
   // The uniforms of Shaders/uber.vert and uber.frag, in std140 layout: everything is a matrix or a group of four.
   // Warning: keep in step with Shaders/uber.glsl.
-  struct UberUniforms
-  {
-    enum { MaxLights = 4 };
-    enum LightType { Directional = 0, Point = 1, Spot = 2, DirectionalExt = 3 };
-    enum TextureProjection { ProjectionNone = 0, ProjectionPosition = 1, ProjectionNormal = 2, ProjectionEyeReflect = 3, ProjectionTexCoord0 = 4 };
+struct UberUniforms
+{
+    enum
+    {
+        MaxLights = 4
+    };
+    enum LightType
+    {
+        Directional = 0,
+        Point = 1,
+        Spot = 2,
+        DirectionalExt = 3
+    };
+    enum TextureProjection
+    {
+        ProjectionNone = 0,
+        ProjectionPosition = 1,
+        ProjectionNormal = 2,
+        ProjectionEyeReflect = 3,
+        ProjectionTexCoord0 = 4
+    };
 
     Mat44 world;
     Mat44 view;
@@ -42,7 +61,7 @@ namespace mutalisk { namespace effects {
     int32_t textureProjectionType;
     int32_t diffuseTextureEnabled;
     int32_t vertexColorEnabled;
-  };
+};
 
 } // namespace effects
 } // namespace mutalisk

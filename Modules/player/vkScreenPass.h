@@ -14,15 +14,18 @@ namespace mutalisk
 // Warning: keep in step with Shaders/screen.glsl.
 struct ScreenUniforms
 {
-  enum { BlurSamples = 8 };
+    enum
+    {
+        BlurSamples = 8
+    };
 
-  Vec4 rectangle;                 // left, top, width and height in pixels of the target
-  Vec4 targetSize;
-  Vec4 color;
-  Vec4 threshold;
-  Vec4 samples[BlurSamples];      // xy: texture coordinate offset, z: weight
+    Vec4 rectangle;                 // left, top, width and height in pixels of the target
+    Vec4 targetSize;
+    Vec4 color;
+    Vec4 threshold;
+    Vec4 samples[BlurSamples];      // xy: texture coordinate offset, z: weight
 
-  ScreenUniforms(float left, float top, float width, float height, VkExtent2D target);
+    ScreenUniforms(float left, float top, float width, float height, VkExtent2D target);
 };
 
 // an ARGB colour, blue in the lowest byte, as the four floats a shader takes
@@ -32,35 +35,39 @@ Vec4 grey(float level);
 // Draws the rectangles of the screen effects and the intro, without depth.
 class ScreenGraphics
 {
-public:
-  enum Shader { Textured, Threshold, Blur };
+  public:
+    enum Shader
+    {
+        Textured,
+        Threshold,
+        Blur
+    };
 
   // the colour rectangles are drawn over the scene, so they are made for its target; the textured ones for single sampled colour images
-  ScreenGraphics(vulkan::Device const& device, vulkan::FrameArena& arena, vulkan::TargetFormat const& scene);
-  ~ScreenGraphics();
+    ScreenGraphics(vulkan::Device const &device, vulkan::FrameArena &arena, vulkan::TargetFormat const &scene);
+    ~ScreenGraphics();
 
   // into the scene being drawn
-  void drawColor(VkCommandBuffer commands, vulkan::DrawState const& state, ScreenUniforms const& uniforms);
+    void drawColor(VkCommandBuffer commands, vulkan::DrawState const &state, ScreenUniforms const &uniforms);
   // into a target drawn without depth
-  void drawTexture(VkCommandBuffer commands, Shader shader, vulkan::DrawState const& state, ScreenUniforms const& uniforms, VkImageView texture);
+    void drawTexture(VkCommandBuffer commands, Shader shader, vulkan::DrawState const &state, ScreenUniforms const &uniforms, VkImageView texture);
 
   // a 2D pass starts like this: the colour drawn on, kept or cleared to black
-  static void beginRendering(VkCommandBuffer commands, VkImageView target, VkExtent2D extent, VkAttachmentLoadOp load);
-  static vulkan::DrawState overwriting();
-  static vulkan::DrawState blending(VkBlendFactor source, VkBlendFactor destination);
+    static void beginRendering(VkCommandBuffer commands, VkImageView target, VkExtent2D extent, VkAttachmentLoadOp load);
+    static vulkan::DrawState overwriting();
+    static vulkan::DrawState blending(VkBlendFactor source, VkBlendFactor destination);
 
-private:
-  ScreenGraphics(ScreenGraphics const&);
-  ScreenGraphics& operator=(ScreenGraphics const&);
+  private:
+    ScreenGraphics(ScreenGraphics const &);
+    ScreenGraphics &operator=(ScreenGraphics const &);
 
-  void draw(VkCommandBuffer commands, vulkan::Program& program, vulkan::DrawState const& state, ScreenUniforms const& uniforms,
-    VkImageView texture);
+    void draw(VkCommandBuffer commands, vulkan::Program &program, vulkan::DrawState const &state, ScreenUniforms const &uniforms, VkImageView texture);
 
-  VkDevice mDevice;
-  vulkan::FrameArena& mArena;
-  std::unique_ptr<vulkan::Program> mColor;
-  std::unique_ptr<vulkan::Program> mTextured[3];
-  VkSampler mSampler;
+    VkDevice mDevice;
+    vulkan::FrameArena &mArena;
+    std::unique_ptr<vulkan::Program> mColor;
+    std::unique_ptr<vulkan::Program> mTextured[3];
+    VkSampler mSampler;
 };
 
 } // namespace mutalisk

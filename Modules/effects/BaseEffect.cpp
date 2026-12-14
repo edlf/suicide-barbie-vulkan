@@ -5,9 +5,9 @@
 using namespace mutalisk;
 using namespace mutalisk::effects;
 
-void BaseEffect::clearInput(Input& i)
+void BaseEffect::clearInput(Input &i)
 {
-  i.lights.count = 0;
-  i.surface = 0;
-  i.matrices = 0;
+    i.lights.count = 0;
+    i.surface = 0;
+    i.matrices = 0;
 }

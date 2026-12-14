@@ -1,24 +1,23 @@
 #include "gpuMesh.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
+{
+namespace data
 {
 
-gpu_mesh::gpu_mesh()
-: vertexFormat(0)
-, primitiveType(ptTriangleList)
-, skinInfo(0)
+gpu_mesh::gpu_mesh() : vertexFormat(0), primitiveType(ptTriangleList), skinInfo(0)
 {
 }
 
 gpu_mesh::~gpu_mesh()
 {
-  clear(*this);
+    clear(*this);
 }
 
-void clear(gpu_mesh& data)
+void clear(gpu_mesh &data)
 {
-  delete data.skinInfo;
-  data.skinInfo = 0;
+    delete data.skinInfo;
+    data.skinInfo = 0;
 }
 
 } // namespace data

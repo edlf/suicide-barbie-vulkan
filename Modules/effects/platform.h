@@ -8,35 +8,44 @@
 #include <Modules/mutalisk/scene.h>
 #include <Modules/vulkan/DrawState.h>
 
-namespace mutalisk { namespace vulkan { class Texture; } }
+namespace mutalisk
+{
+namespace vulkan
+{
+class Texture;
+}
+} // namespace mutalisk
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
-  typedef mutalisk::data::scene::Light  LightT;
-  typedef vulkan::Texture               TextureT;
-  typedef Mat44                         MatrixT;
-  typedef ::Vec4                        VecT;
-  typedef mutalisk::data::Color         ColorT;
+typedef mutalisk::data::scene::Light LightT;
+typedef vulkan::Texture TextureT;
+typedef Mat44 MatrixT;
+typedef ::Vec4 VecT;
+typedef mutalisk::data::Color ColorT;
 
   // What the effects decide about the next draw. The scene renderer issues the draw with it.
-  struct DrawSetup
-  {
+struct DrawSetup
+{
     UberUniforms uniforms;
     vulkan::DrawState state;
-    TextureT const* texture;
+    TextureT const *texture;
     bool repeatU;
     bool repeatV;
     bool fullSizeOnly;
-  };
+};
 
-  struct Context
-  {
+struct Context
+{
     DrawSetup draw;
     // set by the scene renderer for everything it draws: the mirror reverses the culling and limits drawing to its stencil
     vulkan::DrawState::Cull cull;
     vulkan::DrawState::Stencil stencil;
-  };
-  extern Context gContext;
+};
+extern Context gContext;
 
 } // namespace effects
 } // namespace mutalisk

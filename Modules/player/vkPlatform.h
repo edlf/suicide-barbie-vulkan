@@ -7,8 +7,8 @@
 
 namespace mutalisk
 {
-  typedef RenderContext      RenderContextT;
-  typedef VulkanRenderableScene  RenderableSceneT;
+typedef RenderContext RenderContextT;
+typedef VulkanRenderableScene RenderableSceneT;
 } // namespace mutalisk
 
 #endif // MUTALISK_PLAYER__VK_PLATFORM_H_
