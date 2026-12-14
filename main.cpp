@@ -4,8 +4,9 @@
 // F11 or Alt+Enter full screen, F12 the frame time and memory overlay, Esc quit.
 // The scenes' textures are loaded and freed while the demo plays, at the load points of the PSP release;
 // --preload-textures loads them all before the demo starts instead.
-// --record video.mp4 renders the demo without the intro at 60 frames a second into a video, encoded by ffmpeg, which must be
-// on the PATH; --record-size 3840x2176 sets its size, by default 1920x1088. The textures are preloaded while recording.
+// --record video.mp4 renders the demo without the intro into a video, encoded by ffmpeg, which must be on the PATH;
+// --record-size 3840x2176 sets its size, by default 1920x1088, and --record-fps 120 its frame rate, by default 60.
+// The textures are preloaded while recording.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -42,7 +43,8 @@ int const WindowScale = 3;
 VkDeviceSize const FrameArenaBytes = 64 * 1024 * 1024;
   // the antialiasing of the scenes, lowered to what the GPU supports
 VkSampleCountFlagBits const SceneSamples = VK_SAMPLE_COUNT_4_BIT;
-unsigned const RecordingFramesPerSecond = 60;
+unsigned const DefaultRecordingFramesPerSecond = 60;
+unsigned const MaximumRecordingFramesPerSecond = 1000;
 VkExtent2D const DefaultRecordingSize = {ScreenWidth * 4, ScreenHeight * 4};
 
 struct DemoOptions
@@ -51,6 +53,7 @@ struct DemoOptions
     // empty when the demo is played, not recorded
     std::string recordingPath;
     VkExtent2D recordingSize;
+    unsigned recordingFramesPerSecond;
 
     bool recording() const
     {
@@ -326,7 +329,7 @@ class DemoApp : public debug::Playback
     // the demo clock follows the recorder instead of the music, which is added to the video as it is
     void startRecording(DemoOptions const &options)
     {
-        mutalisk::VideoFormat const format = {options.recordingSize.width, options.recordingSize.height, RecordingFramesPerSecond};
+        mutalisk::VideoFormat const format = {options.recordingSize.width, options.recordingSize.height, options.recordingFramesPerSecond};
         mutalisk::VideoFiles files = {options.recordingPath, musicPath()};
         if (!SDL_GetPathInfo(files.soundtrack.c_str(), 0))
         {
@@ -653,12 +656,25 @@ static VkExtent2D parseRecordingSize(std::string const &size)
     return extent;
 }
 
+static unsigned parseRecordingFramesPerSecond(std::string const &rate)
+{
+    unsigned framesPerSecond = 0;
+    char end = 0;
+    if (SDL_sscanf(rate.c_str(), "%u%c", &framesPerSecond, &end) != 1 || framesPerSecond == 0 || framesPerSecond > MaximumRecordingFramesPerSecond)
+    {
+        throw std::runtime_error("--record-fps takes a whole number of frames a second such as 120, not " + rate);
+    }
+    return framesPerSecond;
+}
+
 static DemoOptions readOptions(int argc, char *argv[])
 {
     DemoOptions options;
     options.recordingPath = optionValue(argc, argv, "--record");
     std::string const size = optionValue(argc, argv, "--record-size");
     options.recordingSize = size.empty() ? DefaultRecordingSize : parseRecordingSize(size);
+    std::string const rate = optionValue(argc, argv, "--record-fps");
+    options.recordingFramesPerSecond = rate.empty() ? DefaultRecordingFramesPerSecond : parseRecordingFramesPerSecond(rate);
     options.streamTextures = findOption(argc, argv, "--preload-textures") == 0 && !options.recording();
     return options;
 }

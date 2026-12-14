@@ -61,8 +61,8 @@ textures are on the GPU at once, against 148 MB for all of them. `SuicideBarbie 
 before the demo starts instead.
 
 #### Recording a video
-`SuicideBarbie --record suicidebarbie.mp4` renders the demo, without the intro, into an H.264 video at 60 frames a second
-with the music as its soundtrack. It needs `ffmpeg` on the PATH. The demo advances by exactly one video frame per drawn
+`SuicideBarbie --record suicidebarbie.mp4` renders the demo, without the intro, into an H.264 video with the music as its
+soundtrack, at 60 frames a second unless `--record-fps 120` asks for another rate. It needs `ffmpeg` on the PATH. The demo advances by exactly one video frame per drawn
 frame, so the video is smooth however slow the GPU is. The frames come from the off-screen render target, so the video
 can be larger than the display: `--record-size 3840x2176` sets its size (even numbers, by default 1920x1088, 4 times
 the PSP's 480x272). Keep the PSP's aspect ratio, which the scenes were framed for. While recording, the window shows a scaled
