@@ -26,6 +26,7 @@ namespace mutalisk { namespace effects {
     TextureT const* texture;
     bool repeatU;
     bool repeatV;
+    bool fullSizeOnly;
   };
 
   struct Context

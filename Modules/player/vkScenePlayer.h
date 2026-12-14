@@ -32,7 +32,10 @@ public:
   ~SceneGraphics();
 
   vulkan::Program& program() { return *mProgram; }
-  VkSampler sampler(bool repeatU, bool repeatV) const { return mSamplers[(repeatU ? 1 : 0) + (repeatV ? 2 : 0)]; }
+  VkSampler sampler(bool repeatU, bool repeatV, bool fullSizeOnly) const
+  {
+    return mSamplers[(repeatU ? 1 : 0) + (repeatV ? 2 : 0) + (fullSizeOnly ? 4 : 0)];
+  }
   vulkan::Texture const& whiteTexture() const { return *mWhiteTexture; }
   // one white ARGB colour, read with stride 0 by meshes without vertex colours
   VkBuffer whiteColor() const { return mWhiteColor->handle(); }
@@ -43,7 +46,7 @@ private:
 
   VkDevice mDevice;
   std::unique_ptr<vulkan::Program> mProgram;
-  VkSampler mSamplers[4];
+  VkSampler mSamplers[8];
   std::unique_ptr<vulkan::Texture> mWhiteTexture;
   std::unique_ptr<vulkan::Buffer> mWhiteColor;
 };

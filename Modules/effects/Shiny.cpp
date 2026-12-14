@@ -46,6 +46,7 @@ struct Shiny::Impl : public CommonEffectImpl
 
     gContext.draw.texture = surface.envmapTexture;
     gContext.draw.repeatU = gContext.draw.repeatV = false;
+    gContext.draw.fullSizeOnly = false;
 
     vulkan::DrawState& s = state();
     s.blend = true;

@@ -120,6 +120,9 @@ void CommonEffectImpl::setupSurface(BaseEffect::Input const& input)
   gContext.draw.texture = surface.diffuseTexture;
   gContext.draw.repeatU = surface.repeatU;
   gContext.draw.repeatV = surface.repeatV;
+  // Warning: a scrolled texture (the logo's letters) clamps to one texel thick edge rows, as on the PSP: an outline row
+  // on one side, a transparent one on the other. The smaller mip levels blur them, and the hidden letters would show early.
+  gContext.draw.fullSizeOnly = surface.uOffset != 0.0f || surface.vOffset != 0.0f || surface.uScale != 1.0f || surface.vScale != 1.0f;
 
   vulkan::DrawState& s = state();
   s.sourceBlend = surface.srcBlend;

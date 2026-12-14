@@ -50,7 +50,7 @@ namespace
     return o;
   }
 
-  VkSampler createSampler(VkDevice device, bool repeatU, bool repeatV)
+  VkSampler createSampler(VkDevice device, bool repeatU, bool repeatV, bool fullSizeOnly)
   {
     VkSamplerCreateInfo info = { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     info.magFilter = info.minFilter = VK_FILTER_LINEAR;
@@ -58,7 +58,7 @@ namespace
     info.addressModeU = repeatU ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     info.addressModeV = repeatV ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    info.maxLod = VK_LOD_CLAMP_NONE;
+    info.maxLod = fullSizeOnly ? 0.0f : VK_LOD_CLAMP_NONE;
     VkSampler sampler = VK_NULL_HANDLE;
     vulkan::check(vkCreateSampler(device, &info, 0, &sampler), "vkCreateSampler");
     return sampler;
@@ -236,7 +236,7 @@ namespace
     SceneGraphics& graphics = *rc.graphics;
     vulkan::ArenaSlice const uniforms = rc.arena->copy(&draw.uniforms, sizeof(draw.uniforms), rc.arena->uniformAlignment());
     VkImageView const texture = draw.texture ? draw.texture->view() : graphics.whiteTexture().view();
-    VkSampler const sampler = graphics.sampler(draw.repeatU, draw.repeatV);
+    VkSampler const sampler = graphics.sampler(draw.repeatU, draw.repeatV, draw.fullSizeOnly);
 
     graphics.program().bind(rc.commands, draw.state, layout);
     graphics.program().pushResources(rc.commands, uniforms.buffer, uniforms.offset, sizeof(draw.uniforms), &texture, &sampler);
@@ -251,8 +251,8 @@ SceneGraphics::SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& fr
 {
   std::string const shaders = vulkan::shaderFolder();
   mProgram.reset(new vulkan::Program(device, shaders + "uber.vert.spv", shaders + "uber.frag.spv", 1, target));
-  for(int q = 0; q < 4; ++q)
-    mSamplers[q] = createSampler(mDevice, (q & 1) != 0, (q & 2) != 0);
+  for(int q = 0; q < 8; ++q)
+    mSamplers[q] = createSampler(mDevice, (q & 1) != 0, (q & 2) != 0, (q & 4) != 0);
 
   uint32_t const white = 0xffffffff;
   mWhiteTexture.reset(new vulkan::Texture(device, frames, 1, 1, &white, vulkan::Texture::WithoutMipmaps));
@@ -261,7 +261,7 @@ SceneGraphics::SceneGraphics(vulkan::Device const& device, vulkan::FrameLoop& fr
 
 SceneGraphics::~SceneGraphics()
 {
-  for(int q = 0; q < 4; ++q)
+  for(int q = 0; q < 8; ++q)
     vkDestroySampler(mDevice, mSamplers[q], 0);
 }
 
